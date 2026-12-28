@@ -37,10 +37,9 @@
   \strong{Fixed Effect Priors}
 
   \itemize{
-    \item \code{normal(sd = c(10, 2.5), cov, common.scale = TRUE)}
+    \item \code{normal(sd = c(10, 2.5), cov, common.scale = TRUE, mean = 0)}
     
-    Applies a Gaussian prior to the fixed effects. Normal priors are constrained
-    to have a mean of 0 - non-zero priors are equivalent to shifting covariates.
+    Applies a Gaussian prior to the fixed effects.
 
     The covariance hyperparameter can be specified either as a vector of standard
     deviations, using the \code{sd} argument, a vector of variances using the
@@ -55,6 +54,13 @@
     prior is to be interpreted as being on the same scale as the residuals.
     To specify a prior in an absolute sense, set to \code{FALSE}. Argument
     is only applicable to linear mixed models.
+
+    The \code{mean} argument can be of length 1, which is repeated for every fixed effect,
+    length 2, which applies the first element to the intercept and repeats the second for all
+    slopes, or have as many elements as there are fixed effects. Alternatively, elements can be
+    named for the fixed effects that they apply to, with those not named having a mean of 0 or of
+    the single unnamed element, if there is one. The mean is always on the scale of the
+    coefficients and is not affected by \code{common.scale}.
 
     \item \code{t(df = 3, mean = 0, scale = c(10^2, 2.5^2), common.scale = TRUE)}
     

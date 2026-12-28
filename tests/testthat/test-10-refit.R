@@ -103,4 +103,17 @@ if (lme4Version >= "1.1-6") {
     expect_same(refitML(fit), fitWeighted(FALSE, testData$w.1))
     expect_same(refit(fit, newweights = testData$w.2), fitWeighted(TRUE, testData$w.2))
   })
+
+  test_that("refits keep the mean of normal priors", {
+    source(system.file("common", "lmmData.R", package = "blme"))
+    set.seed(5)
+    testData$y.new <- testData$y + rnorm(nrow(testData))
+    fitMean <- function(formula, REML)
+      blmer(formula, testData, REML = REML, control = lmerControl(optimizer = "bobyqa"),
+            fixef.prior = normal(sd = 0.2, mean = c(3, 0.5)))
+    
+    fit <- fitMean(y ~ x.1 + x.2 + (1 | g.1), TRUE)
+    expect_equal(fixef(refitML(fit)), fixef(fitMean(y ~ x.1 + x.2 + (1 | g.1), FALSE)), tolerance = 1e-4)
+    expect_equal(fixef(refit(fit, testData$y.new)), fixef(fitMean(y.new ~ x.1 + x.2 + (1 | g.1), TRUE)), tolerance = 1e-4)
+  })
 }

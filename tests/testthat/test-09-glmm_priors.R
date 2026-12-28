@@ -74,3 +74,16 @@ test_that("blmer fits test data with custom prior, matching builtin gamma", {
   expect_equal(fit.prof@theta, fit.cust@theta, tolerance = 1e-6)
 })
 
+
+test_that("bglmer supports normal priors with a mean", {
+  prior.mean <- c(1, -0.5, 0.5)
+  testData$off <- as.numeric(cbind(1, testData$x.1, testData$x.2) %*% prior.mean)
+  
+  fit <- bglmer(y ~ x.1 + x.2 + (1 | g), testData, family = binomial(), cov.prior = NULL,
+                fixef.prior = normal(sd = 0.4, mean = prior.mean))
+  fit0 <- bglmer(y ~ x.1 + x.2 + offset(off) + (1 | g), testData, family = binomial(), cov.prior = NULL,
+                 fixef.prior = normal(sd = 0.4))
+  expect_equal(unname(fixef(fit)), unname(fixef(fit0)) + prior.mean, tolerance = 1e-3)
+  expect_equal(fit@theta, fit0@theta, tolerance = 1e-3)
+  expect_equal(fixef(refit(fit)), fixef(fit), tolerance = 1e-3)
+})

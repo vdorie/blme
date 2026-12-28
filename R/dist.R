@@ -54,8 +54,10 @@ eval_with_enclosure <- function(expr) {
 
 lmmDistributions <- list(
   flat = function() NULL,
-  normal = function(sd = c(10, 2.5), cov, common.scale = TRUE) {
+  normal = function(sd = c(10, 2.5), cov, common.scale = TRUE, mean = 0) {
     matchedCall <- match.call()
+    if (!is.null(matchedCall$mean)) mean <- eval_with_enclosure(mean)
+    mean <- blme:::expandNormalMean(mean, .fixefNames, p)
     if (!is.null(matchedCall$sd)) sd <- eval_with_enclosure(sd)
     if (!is.null(matchedCall$cov)) cov <- eval_with_enclosure(cov)
     if (!is.null(matchedCall$sd) && !is.null(matchedCall$cov))
@@ -123,7 +125,7 @@ lmmDistributions <- list(
       R.cov.inv <- solve(chol(cov))
     }
     
-    new("bmerNormalDist", commonScale = common.scale, R.cov.inv = R.cov.inv)
+    new("bmerNormalDist", commonScale = common.scale, R.cov.inv = R.cov.inv, beta.0 = mean)
   },
   t = function(df = 3, mean = 0, scale = c(10^2, 2.5^2), common.scale = TRUE) {
     matchedCall <- match.call()
@@ -378,7 +380,7 @@ lmmDistributions <- list(
 ## closure out the common scale param
 glmmDistributions <- list(
   flat = lmmDistributions$flat,
-  normal = function(sd = c(10, 2.5), cov) {
+  normal = function(sd = c(10, 2.5), cov, mean = 0) {
     .prior <- blme:::lmmDistributions$normal
     environment(.prior) <- environment()
     
@@ -386,10 +388,10 @@ glmmDistributions <- list(
     if (!is.null(matchedCall$sd) && !is.null(matchedCall$cov))
       warning("both sd and cov supplied to normal - only cov will be used")
     if (!is.null(matchedCall$cov)) {
-      eval(substitute(.prior(cov = cov, common.scale = FALSE), environment()),
+      eval(substitute(.prior(cov = cov, common.scale = FALSE, mean = mean), environment()),
            parent.frame())
     } else {
-      eval(substitute(.prior(sd = sd, common.scale = FALSE), environment()),
+      eval(substitute(.prior(sd = sd, common.scale = FALSE, mean = mean), environment()),
            parent.frame())
     }
   },
