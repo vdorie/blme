@@ -325,38 +325,6 @@ calculateFixefExponentialTerm <- function(beta, beta.tilde, RX, exponentialTerms
   exponentialTerms
 }
 
-testGetBglmerDevianceFunctionBody <- function(devFun)
-{
-  devFunEnv <- environment(devFun)
-  priors <- devFunEnv$priors
-  
-  if (!anyPriorsApplied(priors)) return(NULL)
-
-  fixefPrior <- priors$fixefPrior
-  
-  devFunBody <- NULL
-  stringConnection <- textConnection("devFunBody", "w", local = TRUE)
-  sink(stringConnection)
-
-  cat("{\n",
-      "  Lambda.ts        <- getCovBlocks(pp$Lambdat, ranefStructure)\n",
-      "  exponentialTerms <- calculatePriorExponentialTerms(priors, spars, Lambda.ts)\n",
-      "  polynomialTerm   <- calculatePriorPolynomialTerm(priors$covPriors, Lambda.ts)\n\n",
-      "  ",
-      sep = "")
-  
-  oldDevFunBody <- deparse(body(devFun))
-  cat(oldDevFunBody[-length(oldDevFunBody)], sep = "\n") ## cut trailing "}"
-
-  cat("  } + exponentialTerms[[1]] + polynomialTerm + blmerControl$constant\n",
-      "}", sep = "")
-
-  sink()
-  close(stringConnection)
-  
-  devFunBody
-}
-
 getBglmerDevianceFunctionBody <- function(devFunFormals, devFunEnv, fixefAreParams)
 {
   priors <- devFunEnv$priors

@@ -582,34 +582,6 @@ validateRegressionArgument <- function(regression, regressionName) {
   if (!is(regression, "bmerMod")) stop("object '", regressionName, "' does not inherit from S4 class 'bmerMod'.")
 }
 
-setPrior <- function(regression, cov.prior = NULL,
-                     fixef.prior = NULL, resid.prior = NULL, envir = parent.frame(1L), ...)
-{
-  matchedCall <- match.call()
-
-  covMissing   <- missing(cov.prior)
-  fixefMissing <- missing(fixef.prior)
-  residMissing <- missing(resid.prior)
-  
-  validateRegressionArgument(regression, matchedCall$regression)
-  
-  if (residMissing && !is.null(matchedCall$var.prior)) {
-    matchedCall$resid.prior <- matchedCall$var.prior
-    residMissing <- FALSE
-  }
-  
-  priors <- evaluatePriorArguments(matchedCall$cov.prior, matchedCall$fixef.prior, matchedCall$resid.prior,
-                                   regression@devcomp$dim, colnames(regression@pp$X), regression@cnms,
-                                   as.integer(diff(regression@Gp) / sapply(regression@cnms, length)),
-                                   envir, getCovStructures(attr(regression, "reCovs"), length(regression@cnms)))
-
-  if (!covMissing) regression@covPriors <- priors$covPriors
-  if (!fixefMissing) regression@fixefPrior <- priors$fixefPrior
-  if (!residMissing) regression@residPrior <- priors$residPrior
-  
-  return (regression)
-}
-
 parsePrior <- function(regression, cov.prior = NULL,
                        fixef.prior = NULL, resid.prior = NULL, envir = parent.frame(), ...)
 {
@@ -638,30 +610,6 @@ parsePrior <- function(regression, cov.prior = NULL,
 
   if (length(result) == 1) return(result[[1]])
   return(result)
-}
-
-if (FALSE) {
-runOptimizer <- function(regression, verbose = FALSE)
-{
-  validateRegressionArgument(regression, match.call()$regression)
-  
-  if (verbose) {
-    regression@dims[["verb"]] <- as.integer(1)
-  } else {
-    regression@dims[["verb"]] <- as.integer(0)
-  }
-  return (mer_finalize(regression))
-}
-runOptimizerWithPrior <- function(regression, cov.prior = NULL,
-                                  fixef.prior = NULL, var.prior = NULL,
-                                  verbose = FALSE, envir = parent.frame())
-{
-  validateRegressionArgument(regression, match.call()$regression)
-  
-  regression <- setPrior(regression, cov.prior, fixef.prior, var.prior, envir)
-  
-  return(runOptimizer(regression, verbose))
-}
 }
 
 getRefitControl <- function(x, controlArg) {

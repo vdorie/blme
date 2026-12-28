@@ -279,8 +279,9 @@ lmmDistributions <- list(
       if (all(is.infinite(scale))) {
         R.scale.inv <- diag(0, level.dim)
         log.det.scale <- Inf
+      } else {
+        R.scale.inv <- solve(chol(scale))
       }
-      R.scale.inv <- solve(chol(scale))
     }
     if (is.null(log.det.scale)) {
       if (any(diag(R.scale.inv) < 0)) stop("wishart prior scale negative definite")
@@ -323,8 +324,9 @@ lmmDistributions <- list(
       if (all(scale == 0)) {
         R.scale <- diag(0, level.dim)
         log.det.scale <- -Inf
+      } else {
+        R.scale <- chol(scale)
       }
-      R.scale <- chol(scale)
     }
     if (is.null(log.det.scale)) {
       if (any(diag(R.scale) < 0)) stop("inverse wishart prior scale negative definite")
