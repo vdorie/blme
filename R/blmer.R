@@ -233,6 +233,7 @@ bglmer <- function(
     ## redirect to lmer (with warning)
     warning("calling bglmer() with family=gaussian (identity link) as a shortcut to blmer() is deprecated;",
             " please call blmer() directly")
+    mc <- mcout                     # still has the priors
     mc[[1]] <- quote(blme::blmer)
     mc["family"] <- NULL            # to avoid an infinite loop
     return(eval(mc, parent.frame()))

@@ -2,6 +2,8 @@
 
   * Priors given as calls, e.g. `wishart(df = 5)`, can now be passed to `blmer` and `bglmer` through the arguments of other functions, including `...`. Variables in such priors are looked up where the prior was written; for formulas, e.g. `g ~ wishart(df = k)`, this was previously the function calling `blmer`.
   * Fixed `resid.prior` not working when given as a variable.
+  * Fixed `bglmer` ignoring its priors when called with a gaussian family, which redirects to `blmer`.
+  * Fixed `n.grps` and `j.k` raising an error when used in `bglmer` covariance priors.
   * Now requires R >= 3.2.0.
 
 2026-10-09 Vincent Dorie <vdorie@gmail.com>

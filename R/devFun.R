@@ -59,7 +59,7 @@ mkBglmerDevfun <- function(fr, X, reTrms, family, nAGQ = 1L, verbose = 0L,
     evaluatePriorArguments(priors$covPriors, priors$fixefPrior, NULL,
                            c(n = nrow(X), p = ncol(X), GLMM = 1L),
                            colnames(X),
-                           reTrms$cnms, devFunEnv$ranefStructure,
+                           reTrms$cnms, devFunEnv$ranefStructure$numGroupsPerFactor,
                            env)
 
   

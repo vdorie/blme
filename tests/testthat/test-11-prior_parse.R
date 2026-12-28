@@ -153,3 +153,26 @@ test_that("bglmer priors can be passed through function arguments", {
   expect_equal(priors$covPriors[[1L]]@shape, 3)
   expect_equal(priors$fixefPrior@R.cov.inv, diag(1 / 2, 3L))
 })
+
+test_that("bglmer covariance priors can use the number of groups", {
+  source(system.file("common", "glmmData.R", package = "blme"), local = TRUE)
+  for (cov.prior in c("gamma(shape = n.grps / 2)", "gamma(shape = j.k / 2)")) {
+    devfun <- bglmer(y ~ x.1 + x.2 + (1 | g), testData, binomial, cov.prior = cov.prior, devFunOnly = TRUE)
+    expect_equal(getPriors(devfun)$covPriors[[1L]]@shape, nlevels(testData$g) / 2)
+  }
+})
+
+test_that("bglmer passes priors on to blmer for gaussian families", {
+  fitGaussian <- function(...)
+    suppressWarnings(bglmer(y ~ x.1 + x.2 + (1 | g.1), testData, family = gaussian, ..., devFunOnly = TRUE))
+  
+  priors <- getPriors(fitGaussian(cov.prior = NULL, fixef.prior = normal(sd = 2)))
+  expect_null(priors$covPriors[[1L]])
+  expect_equal(priors$fixefPrior@R.cov.inv, diag(1 / 2, 3L))
+  
+  ## through a variable, and with the default
+  caller <- function() { k <- 5; fitGaussian(cov.prior = wishart(df = k)) }
+  expect_equal(getPriors(caller())$covPriors[[1L]]@df, 5)
+  expect_is(getPriors(fitGaussian())$covPriors[[1L]], "bmerWishartDist")
+  expect_warning(bglmer(y ~ x.1 + (1 | g.1), testData, family = gaussian, devFunOnly = TRUE), "deprecated")
+})
