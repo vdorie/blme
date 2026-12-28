@@ -173,3 +173,13 @@ test_that("blmer fits sleep study example in documentation", {
   options(warn = oldWarnings)
 })
 
+test_that("normal priors can be used with a single fixed effect", {
+  fit  <- blmer(y ~ 1 + (1 | g.1), testData, cov.prior = NULL, fixef.prior = normal(sd = Inf))
+  fit0 <- lmer(y ~ 1 + (1 | g.1), testData)
+  expect_equal(fixef(fit), fixef(fit0), tolerance = 1e-5)
+  
+  fit1 <- blmer(y ~ 1 + (1 | g.1), testData, cov.prior = NULL, fixef.prior = normal(sd = 0.1))
+  fit2 <- blmer(y ~ 1 + (1 | g.1), testData, cov.prior = NULL, fixef.prior = normal(cov = 0.01))
+  expect_equal(fixef(fit1), fixef(fit2))
+  expect_true(abs(fixef(fit1)) < abs(fixef(fit0)))
+})

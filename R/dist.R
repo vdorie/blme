@@ -103,7 +103,7 @@ lmmDistributions <- list(
     if (missing(cov) || is.null(cov)) {
       stop("normal prior requires either sd or cov to be specified")
     }
-    if (length(cov) == p) {
+    if (!is.matrix(cov) && length(cov) == p) {
       cov <- diag(cov, p)
     } else if (length(cov) != p * p) {
       stop("normal prior covariance of improper length")
@@ -118,7 +118,7 @@ lmmDistributions <- list(
       if (any(cov[upper.tri(cov) | lower.tri(cov)] != 0))
         stop("normal prior covariance infinite")
       ## special case for diagonal scale matrices with infinite variances
-      R.cov.inv <- diag(1 / sqrt(diag(cov)))
+      R.cov.inv <- diag(1 / sqrt(diag(cov)), p)
     } else {
       R.cov.inv <- solve(chol(cov))
     }
