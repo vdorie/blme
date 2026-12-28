@@ -88,6 +88,10 @@ makeRefitDevFun <- function(
     list(cnms = object@cnms, Gp = object@Gp,
          reCovs = if (lme4Version >= "2.0.0") get("getReCovs", lme4Namespace)(object))
   )
+  ## lme4 weights the design matrices in its own deviance function, which is
+  ## replaced below; pred can be new, or resp can have different weights
+  if (is(resp, "lmerResp")) pred$updateXwts(as.numeric(resp$sqrtXwt))
+  
   env$blmerControl <- createBlmerControl(pred, resp, env$priors)
   ## with nAGQ = 0, the fixed effects are profiled out
   if (!is(resp, "lmerResp") && nAGQ == 0L)

@@ -81,4 +81,26 @@ if (lme4Version >= "1.1-6") {
     expect_false(all(abs(fit@theta - glmerRefit@theta) <= 1.0e-3))
     expect_false(all(abs(fit@beta  - glmerRefit@beta)  <= 1.0e-3))
   })
+
+  test_that("refits of weighted models match fits", {
+    source(system.file("common", "lmmData.R", package = "blme"))
+    set.seed(3)
+    testData$w.1 <- runif(nrow(testData), 0.5, 2)
+    testData$w.2 <- runif(nrow(testData), 0.2, 5)
+    fitWeighted <- function(REML, w) {
+      testData$w <- w
+      blmer(y ~ x.1 + x.2 + (1 | g.1), testData, weights = w, REML = REML,
+            control = lmerControl(optimizer = "bobyqa"))
+    }
+    expect_same <- function(a, b) {
+      expect_equal(fixef(a), fixef(b), tolerance = 1e-4)
+      expect_equal(a@theta, b@theta, tolerance = 1e-3)
+      expect_equal(sigma(a), sigma(b), tolerance = 1e-4)
+      expect_equal(c(logLik(a)), c(logLik(b)), tolerance = 1e-6)
+    }
+    
+    fit <- fitWeighted(TRUE, testData$w.1)
+    expect_same(refitML(fit), fitWeighted(FALSE, testData$w.1))
+    expect_same(refit(fit, newweights = testData$w.2), fitWeighted(TRUE, testData$w.2))
+  })
 }

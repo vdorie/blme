@@ -10,6 +10,7 @@
   * Profiling a model with priors, including by `confint`, now raises an informative error when it fails and otherwise warns that the priors are ignored.
   * Fixed `invwishart` with a scale matrix of 0s, and `wishart` with one of all `Inf`.
   * Documented the `blmer` defaults for `invgamma` and `invwishart` priors, where only those of `bglmer` were listed.
+  * Fixed `refitML`, and `refit` with `newweights`, giving incorrect results for `blmer` models with weights. `refitML` is used by `anova` for models fit by REML.
   * Now requires R >= 3.2.0.
 
 2026-10-09 Vincent Dorie <vdorie@gmail.com>
