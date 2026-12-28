@@ -173,3 +173,57 @@ test_that("blmer fits sleep study example in documentation", {
   options(warn = oldWarnings)
 })
 
+test_that("normal priors can be used with a single fixed effect", {
+  fit  <- blmer(y ~ 1 + (1 | g.1), testData, cov.prior = NULL, fixef.prior = normal(sd = Inf))
+  fit0 <- lmer(y ~ 1 + (1 | g.1), testData)
+  expect_equal(fixef(fit), fixef(fit0), tolerance = 1e-5)
+  
+  fit1 <- blmer(y ~ 1 + (1 | g.1), testData, cov.prior = NULL, fixef.prior = normal(sd = 0.1))
+  fit2 <- blmer(y ~ 1 + (1 | g.1), testData, cov.prior = NULL, fixef.prior = normal(cov = 0.01))
+  expect_equal(fixef(fit1), fixef(fit2))
+  expect_true(abs(fixef(fit1)) < abs(fixef(fit0)))
+})
+
+test_that("normal priors with a mean find the optimum", {
+  ## a prior mean is the same as moving it to an offset, with a mean of 0
+  prior.mean <- c(3, 0.5, 2)
+  X <- cbind(1, testData$x.1, testData$x.2)
+  testData$off <- as.numeric(X %*% prior.mean)
+  cov <- matrix(c(0.25, 0.04, 0, 0.04, 0.04, 0.012, 0, 0.012, 0.09), 3)
+  
+  for (REML in c(TRUE, FALSE)) for (common.scale in c(TRUE, FALSE)) {
+    fit <- blmer(y ~ x.1 + x.2 + (1 | g.1), testData, REML = REML, control = control, cov.prior = NULL,
+                 fixef.prior = normal(cov = cov, common.scale = common.scale, mean = prior.mean))
+    fit0 <- blmer(y ~ x.1 + x.2 + offset(off) + (1 | g.1), testData, REML = REML, control = control, cov.prior = NULL,
+                  fixef.prior = normal(cov = cov, common.scale = common.scale))
+    expect_equal(unname(fixef(fit)), unname(fixef(fit0)) + prior.mean, tolerance = 1e-4)
+    expect_equal(fit@theta, fit0@theta, tolerance = 1e-3)
+    expect_equal(sigma(fit), sigma(fit0), tolerance = 1e-4)
+    expect_equal(c(logLik(fit)), c(logLik(fit0)), tolerance = 1e-5)
+    expect_equal(fitted(fit), fitted(fit0), tolerance = 1e-4)
+    expect_equal(unname(predict(fit)), unname(fitted(fit)), tolerance = 1e-6)
+  }
+  
+  ## strong priors give the mean
+  fit <- blmer(y ~ x.1 + x.2 + (1 | g.1), testData, cov.prior = NULL,
+               fixef.prior = normal(sd = 1e-4, common.scale = FALSE, mean = prior.mean))
+  expect_equal(unname(fixef(fit)), prior.mean, tolerance = 1e-3)
+})
+
+test_that("normal prior means can be named", {
+  fit <- blmer(y ~ x.1 + x.2 + (1 | g.1), testData, cov.prior = NULL)
+  getMean <- function(prior) blme:::parsePrior(fit, fixef.prior = prior)@beta.0
+  
+  expect_equal(getMean(normal), c(0, 0, 0))
+  expect_equal(getMean(normal(mean = 2)), c(2, 2, 2))
+  expect_equal(getMean(normal(mean = c(1, 2))), c(1, 2, 2))
+  expect_equal(getMean(normal(mean = c(1, 2, 3))), c(1, 2, 3))
+  expect_equal(getMean(normal(mean = c(x.2 = 4))), c(0, 0, 4))
+  expect_equal(getMean(normal(mean = c(1, x.1 = 4))), c(1, 4, 1))
+  expect_equal(getMean(normal(mean = c(x.2 = 3, "(Intercept)" = 1, x.1 = 2))), c(1, 2, 3))
+  
+  expect_error(getMean(normal(mean = c(x.3 = 1))), "unrecognized fixed effects")
+  expect_error(getMean(normal(mean = c(1, 2, x.1 = 1))), "at most one unnamed")
+  expect_error(getMean(normal(mean = 1:4)), "improper length")
+  expect_error(getMean(normal(mean = Inf)), "must be finite")
+})

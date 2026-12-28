@@ -16,6 +16,8 @@ mkBlmerDevfun <- function(fr, X, reTrms, REML = TRUE, start = NULL,
                            reTrms$cnms, devFunEnv$ranefStructure$numGroupsPerFactor,
                            env, devFunEnv$ranefStructure$covStructures)
   
+  setFixefPriorMean(pred, resp, devFunEnv$priors)
+  
   devFunEnv$blmerControl <- createBlmerControl(pred, resp, devFunEnv$priors)
   devFunEnv$parInfo <- getParInfo(pred, resp, devFunEnv$ranefStructure, devFunEnv$blmerControl, devFunEnv$priors)
   devFunBody <- getBlmerDevianceFunctionBody(formals(devfun), devFunEnv)
@@ -88,6 +90,11 @@ makeRefitDevFun <- function(
     list(cnms = object@cnms, Gp = object@Gp,
          reCovs = if (lme4Version >= "2.0.0") get("getReCovs", lme4Namespace)(object))
   )
+  ## lme4 weights the design matrices in its own deviance function, which is
+  ## replaced below; pred can be new, or resp can have different weights
+  if (is(resp, "lmerResp")) pred$updateXwts(as.numeric(resp$sqrtXwt))
+  
+  setFixefPriorMean(pred, resp, env$priors)
   env$blmerControl <- createBlmerControl(pred, resp, env$priors)
   ## with nAGQ = 0, the fixed effects are profiled out
   if (!is(resp, "lmerResp") && nAGQ == 0L)
@@ -105,6 +112,15 @@ makeRefitDevFun <- function(
   if (!is.null(devFunBody)) body(devfun) <- parse(text = devFunBody)
   
   devfun
+}
+
+## For linear models, lme4 solves for the change in the fixed effects from beta0,
+## which is also what the penalty passed to updateDecomp applies to. It is
+## otherwise 0, and without a penalty has no impact on the solution.
+setFixefPriorMean <- function(pred, resp, priors) {
+  if (is(resp, "lmerResp") && is(priors$fixefPrior, "bmerNormalDist"))
+    pred$setBeta0(getNormalMean(priors$fixefPrior))
+  invisible(NULL)
 }
 
 ## environment already populated at this point

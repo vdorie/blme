@@ -22,7 +22,7 @@ S3method(toString, bmerGammaDist)
 S3method(toString, bmerInvGammaDist)
 S3method(toString, bmerSdCorDist)
 
-importFrom(methods, is, isGeneric, new, representation, show)
+importFrom(methods, is, isGeneric, new, representation, show, .hasSlot)
 importFrom(methods, setClass, setGeneric, setMethod)
 
 importFrom(stats, sd, vcov)
