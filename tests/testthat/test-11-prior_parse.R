@@ -1,6 +1,5 @@
 library(blme)
 source(system.file("common", "lmmData.R", package = "blme"))
-lme4Version <- packageVersion("lme4")
 control <- lmerControl(optimizer = "Nelder_Mead")
 control$optCtrl <- list(maxfun = 1L)
 control$checkConv <- NULL

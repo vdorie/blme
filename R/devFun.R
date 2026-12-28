@@ -31,12 +31,7 @@ mkBglmerDevfun <- function(fr, X, reTrms, family, nAGQ = 1L, verbose = 0L,
                            maxit = 100L,
                            control=glmerControl(),
                            priors = NULL, env = parent.frame(1L), ...) {
-  devfun <-
-    if (packageVersion("lme4") <= "1.1.7") {
-     mkGlmerDevfun(fr, X, reTrms, family, nAGQ, verbose, control, ...)
-    } else {
-     mkGlmerDevfun(fr, X, reTrms, family, nAGQ, verbose, maxit, control, ...)
-    }
+  devfun <- mkGlmerDevfun(fr, X, reTrms, family, nAGQ, verbose, maxit, control, ...)
   
   devFunEnv <- environment(devfun)
   pred <- devFunEnv$pp
@@ -74,11 +69,7 @@ makeRefitDevFun <- function(
   lme4Version <- packageVersion("lme4")
   lme4Namespace <- getNamespace("lme4")
 
-  devfun <-
-    if (packageVersion("lme4") <= "1.1.7") {
-      get("mkdevfun", lme4Namespace)(env, nAGQ, verbose, control)
-    } else
-      get("mkdevfun", lme4Namespace)(env, nAGQ, maxit, verbose, control)
+  devfun <- get("mkdevfun", lme4Namespace)(env, nAGQ, maxit, verbose, control)
   
   pred <- env$pp
   resp <- env$resp
@@ -172,8 +163,6 @@ getBlmerDevianceFunctionBody <- function(devFunFormals, devFunEnv)
   devFunBody <- NULL
   stringConnection <- textConnection("devFunBody", "w", local=TRUE)
   sink(stringConnection)
-
-  lme4Version <- packageVersion("lme4")
 
   cat("{\n")
   cat("  expandParsInCurrentFrame(", names(devFunFormals)[1L], ", parInfo)\n",
@@ -360,7 +349,6 @@ getBglmerDevianceFunctionBody <- function(devFunFormals, devFunEnv, fixefArePara
 
   cat("  resp$updateMu(lp0)\n")
 
-  lme4Version <- packageVersion("lme4")
   inputArgumentName <- names(devFunFormals)[1L]
   ## lme4 >= 2.1-0 profiles dispersion parameters within the update
   dispersionArgs <-
@@ -370,23 +358,15 @@ getBglmerDevianceFunctionBody <- function(devFunFormals, devFunEnv, fixefArePara
   if (!fixefAreParams) {
     cat("  spars <- rep(0, ncol(pp$X))\n",
         getSetThetaCall(inputArgumentName), sep = "")
-    if (lme4Version <= "1.1.7") {
-      cat("  p <- pwrssUpdate(pp, resp, tolPwrss, GHrule(0L), compDev, verbose=verbose)\n")
-    } else {
-      cat("  p <- pwrssUpdate(pp, resp, tolPwrss, GHrule(0L), compDev, maxit=maxit, verbose=verbose",
-          dispersionArgs, ")\n", sep = "")
-    }
+    cat("  p <- pwrssUpdate(pp, resp, tolPwrss, GHrule(0L), compDev, maxit=maxit, verbose=verbose",
+        dispersionArgs, ")\n", sep = "")
   } else {
     cat(getSetThetaCall(paste0(inputArgumentName, "[dpars]")),
         "  spars <- as.numeric(", inputArgumentName, "[-dpars])\n",
         "  offset <- if (length(spars) == 0) baseOffset else baseOffset + pp$X %*% spars\n",
         "  resp$setOffset(offset)\n\n", sep = "")
-    if (packageVersion("lme4") <= "1.1.7") {
-      cat("  p <- pwrssUpdate(pp, resp, tolPwrss, GQmat, compDev, fac, verbose=verbose)\n")
-    } else {
-      cat("  p <- pwrssUpdate(pp, resp, tolPwrss, GQmat, compDev, fac, maxit=maxit, verbose=verbose",
-          dispersionArgs, ")\n", sep = "")
-    }
+    cat("  p <- pwrssUpdate(pp, resp, tolPwrss, GQmat, compDev, fac, maxit=maxit, verbose=verbose",
+        dispersionArgs, ")\n", sep = "")
   }
   
   cat("  resp$updateWts()\n\n",
