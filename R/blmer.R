@@ -279,7 +279,7 @@ bglmer <- function(
   lme4Version <- packageVersion("lme4")
   ## FIXME: perhaps should be in glFormula instead??
   if (is.list(start)) {
-    start.bad <- setdiff(names(start),c("theta","fixef"))
+    start.bad <- setdiff(names(start),c("theta","fixef",if (lme4Version >= "2.0.0") "par"))
     if (length(start.bad)>0) {
       stop(sprintf("bad name(s) for start vector (%s); should be %s and/or %s",
                    paste(start.bad,collapse=", "),
@@ -289,12 +289,18 @@ bglmer <- function(
     if (!is.null(start$fixef) && nAGQ==0)
       stop("should not specify both start$fixef and nAGQ==0")
   }
-  thetaLower <- rho$parInfo$theta$lower
-  thetaDefault <- rho$parInfo$theta$default(rho)
-  if (is.numeric(start) && length(start) == length(thetaLower)) {
-    start <- moveStartInsideBounds(start, thetaLower, thetaDefault)
-  } else if (is.list(start) && length(start$theta) == length(thetaLower)) {
-    start$theta <- moveStartInsideBounds(start$theta, thetaLower, thetaDefault)
+  thetaInfo <- rho$parInfo$theta
+  thetaUpper <- if (is.null(thetaInfo$upper)) rep(Inf, thetaInfo$length) else thetaInfo$upper
+  moveThetaInsideBounds <- function(theta) {
+    ## lme4 raises errors for incorrect lengths
+    if (length(theta) != thetaInfo$length) return(theta)
+    moveStartInsideBounds(theta, thetaInfo$lower, thetaUpper, thetaInfo$default(rho))
+  }
+  if (is.numeric(start)) {
+    start <- moveThetaInsideBounds(start)
+  } else if (is.list(start)) {
+    for (name in intersect(names(start), c("theta", "par")))
+      start[[name]] <- moveThetaInsideBounds(start[[name]])
   }
   ## fixed effects are profiled out when nAGQ = 0, so can't have a prior
   if (nAGQ == 0L && !is.null(rho$priors$fixefPrior))
@@ -521,21 +527,21 @@ repackageMerMod <- function(merMod, opt, devFunEnv) {
     }
     merMod@devcomp$cmp[["penalty"]] <- priorPenalty
 
-    return(new("blmerMod",
-               resp    = merMod@resp,
-               Gp      = merMod@Gp,
-               call    = merMod@call,
-               frame   = merMod@frame,
-               flist   = merMod@flist,
-               cnms    = merMod@cnms,
-               lower   = merMod@lower,
-               theta   = merMod@theta,
-               beta    = beta,
-               u       = merMod@u,
-               devcomp = merMod@devcomp,
-               pp      = merMod@pp,
-               optinfo = merMod@optinfo,
-               priors  = priors))
+    result <- new("blmerMod",
+                  resp    = merMod@resp,
+                  Gp      = merMod@Gp,
+                  call    = merMod@call,
+                  frame   = merMod@frame,
+                  flist   = merMod@flist,
+                  cnms    = merMod@cnms,
+                  lower   = merMod@lower,
+                  theta   = merMod@theta,
+                  beta    = beta,
+                  u       = merMod@u,
+                  devcomp = merMod@devcomp,
+                  pp      = merMod@pp,
+                  optinfo = merMod@optinfo,
+                  priors  = priors)
   } else {
     if (length(exponentialTerms) > 0)
       priorPenalty <- exponentialTerms[[1]] + calculatePriorPolynomialTerm(priors$covPriors, Lambda.ts) + blmerControl$constant
@@ -544,22 +550,28 @@ repackageMerMod <- function(merMod, opt, devFunEnv) {
     merMod@devcomp$cmp[["dev"]] <- merMod@devcomp$cmp[["dev"]] - priorPenalty
     merMod@devcomp$cmp[["penalty"]] <- priorPenalty
 
-    return(new("bglmerMod",
-               resp    = merMod@resp,
-               Gp      = merMod@Gp,
-               call    = merMod@call,
-               frame   = merMod@frame,
-               flist   = merMod@flist,
-               cnms    = merMod@cnms,
-               lower   = merMod@lower,
-               theta   = merMod@theta,
-               beta    = merMod@beta,
-               u       = merMod@u,
-               devcomp = merMod@devcomp,
-               pp      = merMod@pp,
-               optinfo = merMod@optinfo,
-               priors  = priors))
+    result <- new("bglmerMod",
+                  resp    = merMod@resp,
+                  Gp      = merMod@Gp,
+                  call    = merMod@call,
+                  frame   = merMod@frame,
+                  flist   = merMod@flist,
+                  cnms    = merMod@cnms,
+                  lower   = merMod@lower,
+                  theta   = merMod@theta,
+                  beta    = merMod@beta,
+                  u       = merMod@u,
+                  devcomp = merMod@devcomp,
+                  pp      = merMod@pp,
+                  optinfo = merMod@optinfo,
+                  priors  = priors)
   }
+  
+  ## lme4 >= 2.0.0 keeps the covariance structures as attributes
+  for (name in c("upper", "reCovs"))
+    attr(result, name) <- attr(merMod, name, exact = TRUE)
+  
+  result
 }
 
 validateRegressionArgument <- function(regression, regressionName) {
@@ -887,6 +899,10 @@ refit.bmerMod <- function(
   ## NOTE: blme changes start
   ff <- makeRefitDevFun(rho, nAGQ = nAGQ, verbose = verbose, maxit = maxit, object = object)
   reTrms <- list(flist = object@flist, cnms = object@cnms, Gp = object@Gp, lower = object@lower)
+  if (lme4Version >= "2.0.0") {
+    reTrms$upper  <- get("getUpper", lme4Namespace)(object)
+    reTrms$reCovs <- reCovs
+  }
   if (isGLMM(object) && nAGQ > 0L)
     ff <- updateBglmerDevfun(ff, reTrms, nAGQ)
   

@@ -1,18 +1,6 @@
-## lme4 >= 2.0.0 supports structured covariances, for which theta isn't the
-## lower triangle of a Cholesky factor as the priors and bounds assume
-checkCovarianceStructure <- function(reTrms) {
-  if (is.null(reTrms$reCovs)) return(invisible(NULL))
-  
-  isUnstructured <- vapply(reTrms$reCovs, function(reCov) class(reCov)[1L] == "Covariance.us", logical(1L))
-  if (!all(isUnstructured))
-    stop("structured covariance terms (e.g. diag, cs, ar1) are not supported by blme")
-  invisible(NULL)
-}
-
 mkBlmerDevfun <- function(fr, X, reTrms, REML = TRUE, start = NULL,
                           verbose = 0L, control = lmerControl(), priors = NULL,
                           env = parent.frame(1L), ...) {
-  checkCovarianceStructure(reTrms)
   devfun <- mkLmerDevfun(fr, X, reTrms, REML, start, verbose, control, ...)
   devFunEnv <- environment(devfun)
   pred <- devFunEnv$pp
@@ -41,7 +29,6 @@ mkBglmerDevfun <- function(fr, X, reTrms, family, nAGQ = 1L, verbose = 0L,
                            maxit = 100L,
                            control=glmerControl(),
                            priors = NULL, env = parent.frame(1L), ...) {
-  checkCovarianceStructure(reTrms)
   devfun <-
     if (packageVersion("lme4") <= "1.1.7") {
      mkGlmerDevfun(fr, X, reTrms, family, nAGQ, verbose, control, ...)
@@ -69,7 +56,7 @@ mkBglmerDevfun <- function(fr, X, reTrms, family, nAGQ = 1L, verbose = 0L,
   devFunBody <- getBglmerDevianceFunctionBody(formals(devfun), devFunEnv, nAGQ != 0L)
 
   if (!is.null(devFunBody)) body(devfun) <- parse(text=devFunBody)
-  setThetaLowerBounds(devFunEnv)
+  setThetaBounds(devFunEnv)
   
   devfun
 }
@@ -96,7 +83,11 @@ makeRefitDevFun <- function(
   
   env$maxit <- as.integer(maxit)
   env$priors <- object@priors
-  env$ranefStructure <- getRanefStructure(pred, resp, list(cnms = object@cnms, Gp = object@Gp))
+  env$ranefStructure <- getRanefStructure(
+    pred, resp,
+    list(cnms = object@cnms, Gp = object@Gp,
+         reCovs = if (lme4Version >= "2.0.0") get("getReCovs", lme4Namespace)(object))
+  )
   env$blmerControl <- createBlmerControl(pred, resp, env$priors)
   ## with nAGQ = 0, the fixed effects are profiled out
   if (!is(resp, "lmerResp") && nAGQ == 0L)
@@ -123,17 +114,29 @@ updateBglmerDevfun <- function(devfun, reTrms, nAGQ = 1L) {
   devFunBody <- getBglmerDevianceFunctionBody(formals(devfun), devFunEnv, nAGQ != 0L)
 
   if (!is.null(devFunBody)) body(devfun) <- parse(text = devFunBody)
-  setThetaLowerBounds(devFunEnv)
+  setThetaBounds(devFunEnv)
 
   devfun
 }
 
 ## lme4's glmer optimizer takes its bounds from the environment, which
 ## updateGlmerDevfun resets, so impose any prior-dependent theta bounds there
-setThetaLowerBounds <- function(devFunEnv) {
-  thetaLower <- devFunEnv$parInfo$theta$lower
-  devFunEnv$lower[seq_along(thetaLower)] <- thetaLower
+setThetaBounds <- function(devFunEnv) {
+  thetaInfo <- devFunEnv$parInfo$theta
+  devFunEnv$lower[seq_len(thetaInfo$length)] <- thetaInfo$lower
+  if (!is.null(thetaInfo$upper))
+    devFunEnv$upper[seq_len(thetaInfo$length)] <- thetaInfo$upper
   invisible(NULL)
+}
+
+## For lme4 >= 2.0.0, the optimizer works with the parameters of the covariance
+## structures, e.g. standard deviations and a correlation, which have to be
+## mapped to theta. For unstructured covariances they are the same. Returns
+## code to be used in the body of a deviance function.
+getSetThetaCall <- function(parExpression) {
+  theta <- paste0("as.double(", parExpression, ")")
+  if (packageVersion("lme4") >= "2.0.0") theta <- paste0("mkTheta(", theta, ")")
+  paste0("  pp$setTheta(", theta, ")\n")
 }
 
 
@@ -158,7 +161,7 @@ getBlmerDevianceFunctionBody <- function(devFunFormals, devFunEnv)
 
   cat("{\n")
   cat("  expandParsInCurrentFrame(", names(devFunFormals)[1L], ", parInfo)\n",
-      "  pp$setTheta(as.double(theta))\n\n", sep = "")
+      getSetThetaCall("theta"), "\n", sep = "")
   devFunEnv$expandParsInCurrentFrame <- expandParsInCurrentFrame
   
   if (sigmaOptimizationType == SIGMA_OPTIM_POINT)
@@ -382,7 +385,7 @@ getBglmerDevianceFunctionBody <- function(devFunFormals, devFunEnv, fixefArePara
     else ""
   if (!fixefAreParams) {
     cat("  spars <- rep(0, ncol(pp$X))\n",
-        "  pp$setTheta(as.double(", inputArgumentName, "))\n", sep = "")
+        getSetThetaCall(inputArgumentName), sep = "")
     if (lme4Version <= "1.1.7") {
       cat("  p <- pwrssUpdate(pp, resp, tolPwrss, GHrule(0L), compDev, verbose=verbose)\n")
     } else {
@@ -390,7 +393,7 @@ getBglmerDevianceFunctionBody <- function(devFunFormals, devFunEnv, fixefArePara
           dispersionArgs, ")\n", sep = "")
     }
   } else {
-    cat("  pp$setTheta(as.double(", inputArgumentName, "[dpars]))\n",
+    cat(getSetThetaCall(paste0(inputArgumentName, "[dpars]")),
         "  spars <- as.numeric(", inputArgumentName, "[-dpars])\n",
         "  offset <- if (length(spars) == 0) baseOffset else baseOffset + pp$X %*% spars\n",
         "  resp$setOffset(offset)\n\n", sep = "")

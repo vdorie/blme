@@ -57,9 +57,6 @@ bglmer(formula, data = NULL, family = gaussian,
   model components. For the specifics of any distribution listed below,
   see the \link[=bmerDist-class]{distributions} page.
 
-  Structured covariance terms, such as \code{diag}, \code{cs}, and \code{ar1}, available
-  in \pkg{lme4} version 2.0.0 and later, are not currently supported.
-  
   \strong{Covariance Prior}
   
   The \code{cov.prior} argument applies a prior over the
@@ -95,6 +92,14 @@ bglmer(formula, data = NULL, family = gaussian,
 
   Other options are specified along with the specific distributions and
   defaults are explained in the blme \link[=bmerDist-class]{distributions} page.  
+
+  The structured covariance terms of \pkg{lme4} version 2.0.0 and later -
+  \code{us}, \code{diag}, \code{cs}, and \code{ar1} - can be used in model formulas.
+  For these, a prior is evaluated at the full covariance matrix that is implied by the
+  structure's parameters; it is not a prior over the standard deviations and correlation
+  themselves. The default \code{wishart} prior applied to a \code{diag} term with separate
+  variances is equivalent to fitting independent terms, each with their own default prior.
+  \code{gamma} and \code{invgamma} priors remain limited to terms with a single coefficient.
 
   \strong{Fixed Effects Prior}
   
@@ -161,6 +166,13 @@ penaltyFn <- function(sigma)
 (fm5 <- blmer(Reaction ~ Days + (0 + Days|Subject), sleepstudy,
               cov.prior = custom(penaltyFn, chol = TRUE, scale = "log")))
 
+
+# Structured covariance
+if (packageVersion("lme4") >= "2.0.0") {
+  print(blmer(Reaction ~ Days + cs(1 + Days|Subject), sleepstudy,
+              control = control,
+              cov.prior = wishart))
+}
 
 ### Examples using a fixed effect prior ###
 (fm6 <- blmer(Reaction ~ Days + (1 + Days|Subject), sleepstudy,
