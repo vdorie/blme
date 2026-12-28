@@ -32,7 +32,7 @@ bglmer(formula, data = NULL, family = gaussian,
     \code{horseshoe}, or \code{NULL}.
     Imposes a prior over the fixed effects/modeled coefficients.
     Default is \code{NULL}.}
-  \item{resid.prior}{a BLME prior of family \code{gamma}, \code{invamma}, \code{point}
+  \item{resid.prior}{a BLME prior of family \code{gamma}, \code{invgamma}, \code{point}
     or \code{NULL}. Imposes a prior over the noise/residual variance, also known as common scale
     parameter or the conditional variance given the random effects.
     Default is \code{NULL}.}
@@ -75,7 +75,7 @@ bglmer(formula, data = NULL, family = gaussian,
 }
   
   If the \dQuote{\code{factor.name ~}} construct is omitted, the prior
-  is interpretted as a default and applied to all factors that
+  is interpreted as a default and applied to all factors that
   lack specific priors of their own. Options are not required,
   but permit fine-tuning of the model.
 
@@ -149,7 +149,7 @@ data("sleepstudy", package = "lme4")
 
 ### Examples using a covariance prior ##
 
-# Here we are ignoring convergence warnings just to illustate how the package
+# Here we are ignoring convergence warnings just to illustrate how the package
 # is used: this is not a good idea in practice..
 control <- lmerControl(check.conv.grad = "ignore")
 (fm1 <- blmer(Reaction ~ Days + (0 + Days|Subject), sleepstudy,

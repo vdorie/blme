@@ -16,8 +16,8 @@
   \code{\link{blmer}} and \code{\link{bglmer}} functions.
 
   When using the main \code{blme} functions, the prior-related arguments can be
-  passed what essentially
-  are function calls with the distinction that they are delayed in evaluation
+  passed what are essentially
+  function calls with the distinction that they are delayed in evaluation
   until information about the model is available. At that time, the functions
   are \emph{defined} in a special environment and then \emph{evaluated} in an
   environment that directly inherits from the one in which the prior was written, usually
@@ -31,7 +31,8 @@
 
 \section{Prior Distributions}{
   This section lists the prototypes for the functions that are called to parse
-  a prior during a model fit.
+  a prior during a model fit. The \code{common.scale} argument is only available for
+  \code{blmer}.
 
   \strong{Fixed Effect Priors}
 
@@ -51,7 +52,7 @@
     a standard deviation of 2.5.
 
     The \code{common.scale} argument specifies whether or not the
-    prior is to be interpretted as being on the same scale as the residuals.
+    prior is to be interpreted as being on the same scale as the residuals.
     To specify a prior in an absolute sense, set to \code{FALSE}. Argument
     is only applicable to linear mixed models.
 
@@ -115,8 +116,10 @@
     posterior scale can be \code{"sd"} or \code{"var"} and determines the scale
     on which the prior is meant to be applied.
 
-    \item \code{invgamma(shape = 0.5, scale = 10^2, common.scale = TRUE, posterior.scale = "sd")}
-    
+    \item \code{invgamma(shape = 0.001, scale = shape + 0.05, common.scale = TRUE, posterior.scale = "var")}
+
+    For \code{bglmer}, the defaults are
+    \code{invgamma(shape = 0.5, scale = 10^2, posterior.scale = "sd")}.
     Applicable only for univariate grouping factors. A
     scale of \code{0} or a shape of \code{0} imposes an improper prior. Options
     are as above.
@@ -129,10 +132,12 @@
    the latter of which applies to the unique matrix root that is also a valid covariance
    matrix.
 
-   \item \code{invwishart(df = level.dim - 0.5, scale = diag(10^2 / (df + level.dim + 1), level.dim),
+   \item \code{invwishart(df = level.dim - 0.998, scale = diag(df + 0.1, level.dim),
                         common.scale = TRUE, posterior.scale = "cov")}
 
-   A scale of \code{0} or a shape of \code{0} imposes an improper prior. The behavior
+   For \code{bglmer}, the defaults are
+   \code{invwishart(df = level.dim - 0.5, scale = diag(10^2 / (df + level.dim + 1), level.dim),
+                    posterior.scale = "cov")}. A scale of \code{0} or a shape of \code{0} imposes an improper prior. The behavior
    for singular matrices with only some zero eigenvalues is undefined.
 
    \item \code{sdcor(sd = gamma, cor, common.scale = TRUE)}
@@ -168,7 +173,7 @@
    \eqn{p(\Sigma)}, \eqn{\log p(\Sigma)}{log p(\Sigma)}, and \eqn{-2 \log p(\Sigma)}{-2 log p(\Sigma)}
    respectively.
 
-   Since the prior is may have an arbitrary form, setting \code{common.scale} to \code{FALSE}
+   Since the prior may have an arbitrary form, setting \code{common.scale} to \code{FALSE}
    for a linear mixed model means that full profiling may no longer be possible. As such,
    that parameter is numerically optimized.
   }
