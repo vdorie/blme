@@ -114,6 +114,17 @@ bglmer(formula, data = NULL, family = gaussian,
   effect prior. The supported distributions are \code{point}, \code{gamma},
   \code{invgamma}.
 
+  \strong{Calling From Other Functions}
+
+  Priors can be passed through the arguments of other functions, including by way of
+  \code{\dots}, so that for \code{f <- function(p) blmer(y ~ x + (1 | g), cov.prior = p)}
+  one can call \code{f(wishart(df = 5))}. Variables in a prior are looked up where the prior was
+  written. As the names of the distributions only have meaning to \code{blmer} and \code{bglmer},
+  this does not work if the intermediate function evaluates its argument or if it returns
+  before the model is fit. In those cases use a string or a quoted call, for example
+  \code{"wishart(df = 5)"} or \code{quote(wishart(df = 5))}. Variables in these are looked up from
+  where \code{blmer} or \code{bglmer} is called.
+
 }
 \value{
   An object of class \code{"\linkS4class{bmerMod}"}, for which many methods

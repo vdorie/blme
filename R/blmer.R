@@ -42,9 +42,12 @@ blmer <- function(formula, data = NULL, REML = TRUE,
   mc$resid.prior <- NULL
   mc$var.prior <- NULL
   
-  sigmaIsFixed <-
-    !is.null(resid.prior) && ((is.character(resid.prior) && grepl("^\\W*point", resid.prior)) ||
-                              (is.call(resid.prior) && resid.prior[[1]] == "point"))
+  ## priors can be variables that refer to something written elsewhere
+  fixef.prior <- resolvePrior(fixef.prior, callingEnv, fixefDistributions)
+  cov.prior   <- resolvePrior(cov.prior,   callingEnv, covDistributions)
+  resid.prior <- resolvePrior(resid.prior, callingEnv, residDistributions)
+  
+  sigmaIsFixed <- getDistributionName(resid.prior$expr) == "point"
   
   if (sigmaIsFixed) {
     control$checkControl$check.nobs.vs.nlev  <- "ignore"
@@ -52,9 +55,7 @@ blmer <- function(formula, data = NULL, REML = TRUE,
     control$checkControl$check.nobs.vs.nRE   <- "ignore"
   }
 
-  hasPseudoData <-
-    !is.null(fixef.prior) && ((is.character(fixef.prior) && grepl("^\\W*normal", fixef.prior)) ||
-                              (is.call(fixef.prior) && fixef.prior[[1]] == "normal"))
+  hasPseudoData <- getDistributionName(fixef.prior$expr) == "normal"
 
   if (hasPseudoData) {
     control$checkControl$check.rankX <- "ignore"
