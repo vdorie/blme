@@ -49,6 +49,18 @@ getThetaBounds <- function(ranefStructure, covPriors) {
   list(lower = lower, upper = upper)
 }
 
+## type and whether or not there is a single standard deviation for each term;
+## before lme4 2.0.0 reCovs is NULL and everything is unstructured
+getCovStructures <- function(reCovs, numFactors) {
+  if (is.null(reCovs))
+    return(rep(list(list(type = "us", isHomogeneous = FALSE)), numFactors))
+  
+  lapply(reCovs, function(reCov) list(
+    type = sub("^Covariance\\.", "", class(reCov)[1L]),
+    isHomogeneous = !is(reCov, "Covariance.us") && reCov@hom
+  ))
+}
+
 ## numCovParameters counts those that are optimized over, which for structured
 ## covariances is not the length of theta
 getRanefStructure <- function(pred, resp, reTrms) {
@@ -68,6 +80,7 @@ getRanefStructure <- function(pred, resp, reTrms) {
     ranefStructure$undefinedOnBoundary <-
       vapply(reTrms$reCovs, is, logical(1L), "Covariance.cs") & ranefStructure$numCoefPerFactor > 2L
   }
+  ranefStructure$covStructures <- getCovStructures(reTrms$reCovs, ranefStructure$numFactors)
   ranefStructure$numCovParametersPerFactor <- lengths(lower, use.names = FALSE)
   ranefStructure$numCovParameters <- sum(ranefStructure$numCovParametersPerFactor)
   ranefStructure$lower <- as.numeric(unlist(lower))

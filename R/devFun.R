@@ -14,7 +14,7 @@ mkBlmerDevfun <- function(fr, X, reTrms, REML = TRUE, start = NULL,
                            c(n = nrow(X), p = ncol(X), GLMM = 0L, REML = if (REML) 1L else 0L),
                            colnames(X),
                            reTrms$cnms, devFunEnv$ranefStructure$numGroupsPerFactor,
-                           env)
+                           env, devFunEnv$ranefStructure$covStructures)
   
   devFunEnv$blmerControl <- createBlmerControl(pred, resp, devFunEnv$priors)
   devFunEnv$parInfo <- getParInfo(pred, resp, devFunEnv$ranefStructure, devFunEnv$blmerControl, devFunEnv$priors)
@@ -47,7 +47,7 @@ mkBglmerDevfun <- function(fr, X, reTrms, family, nAGQ = 1L, verbose = 0L,
                            c(n = nrow(X), p = ncol(X), GLMM = 1L),
                            colnames(X),
                            reTrms$cnms, devFunEnv$ranefStructure$numGroupsPerFactor,
-                           env)
+                           env, devFunEnv$ranefStructure$covStructures)
 
   
   devFunEnv$blmerControl <- createBlmerControl(pred, resp, devFunEnv$priors)

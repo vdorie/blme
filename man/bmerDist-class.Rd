@@ -135,6 +135,30 @@
    A scale of \code{0} or a shape of \code{0} imposes an improper prior. The behavior
    for singular matrices with only some zero eigenvalues is undefined.
 
+   \item \code{sdcor(sd = gamma, cor, common.scale = TRUE)}
+
+   Applies independent priors to the standard deviations and to the correlations of a
+   covariance matrix. Either can be \code{NULL} for a flat prior.
+
+   \code{sd} is one of \code{gamma(shape = 2.5, rate = 0, posterior.scale = "sd")} or
+   \code{invgamma}, which are as above but without \code{common.scale}. It applies to each distinct
+   standard deviation, of which homogeneous covariance structures have only one.
+
+   \code{cor} is one of:
+   \itemize{
+     \item \code{beta(shape1 = 1.75, shape2 = 1.75)} - for terms with a single correlation, namely
+       \code{cs}, \code{ar1}, and any with two coefficients. The distribution is stretched to
+       cover the values that the correlation can take, from -1 to 1 or, for \code{cs} with \eqn{d}
+       coefficients, from \eqn{-1 / (d - 1)} to 1. Default for \code{cs} and \code{ar1}.
+     \item \code{lkj(shape = 1.75)} - density proportional to the determinant of the correlation
+       matrix raised to the power \code{shape - 1}. Default for unstructured terms. With two
+       coefficients it is equivalent to a \code{beta} with both shapes equal. For \code{cs} and
+       \code{ar1} it is evaluated at the implied correlation matrix.
+   }
+   Shapes greater than 1 keep estimates away from correlations at their limits. \code{cor} is
+   ignored for terms without correlations. For unstructured and heterogeneous \code{diag} terms, the
+   defaults give the same estimates as the default \code{wishart} prior.
+
    \item \code{custom(fn, chol = FALSE, common.scale = TRUE, scale = "none")}
 
    Applies to the given function (\code{fn}). If \code{chol} is \code{TRUE}, \code{fn} is
@@ -190,6 +214,11 @@ Gelman, Andrew, Aleks Jakulin, Maria Grazia Pittau, and Yu-Sung Su.
   "A Weakly Informative Default Prior Distribution for Logistic and Other Regression Models."
   The Annals of Applied Statistics 2.4 (2008): 1360-1383.
   \doi{10.1214/08-AOAS191}
+
+Lewandowski, Daniel, Dorota Kurowicka, and Harry Joe.
+  "Generating Random Correlation Matrices Based on Vines and Extended Onion Method."
+  Journal of Multivariate Analysis 100.9 (2009): 1989-2001.
+  \doi{10.1016/j.jmva.2009.04.008}
 }
 
 \seealso{

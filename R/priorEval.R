@@ -152,7 +152,7 @@ evaluateFixefPrior <- function(fixefPrior, getEvalEnv, callingEnv) {
   eval(symbolToCall(fixefPrior$expr), envir = getEvalEnv(fixefPrior$env))
 }
 
-evaluateCovPriors <- function(covPriors, factorColumnNames, numGroupsPerFactor, defnEnv, getEvalEnv, callingEnv) {
+evaluateCovPriors <- function(covPriors, factorColumnNames, numGroupsPerFactor, defnEnv, getEvalEnv, callingEnv, covStructures) {
   numFactors <- length(factorColumnNames)
   factorNames <- names(factorColumnNames)
   result <- vector("list", numFactors)
@@ -197,6 +197,7 @@ evaluateCovPriors <- function(covPriors, factorColumnNames, numGroupsPerFactor, 
     
     defnEnv$q.k <- defnEnv$level.dim <- length(factorColumnNames[[i]])
     defnEnv$j.k <- defnEnv$n.grps <- numGroupsPerFactor[i]
+    defnEnv$.covStructure <- covStructures[[i]]
     
     prior <- eval(symbolToCall(covPrior.i$expr), envir = getEvalEnv(covPrior.i$env))
     if (!is.null(prior)) result[[i]] <- prior
@@ -217,14 +218,15 @@ evaluateResidualPrior <- function(residPrior, getEvalEnv, callingEnv) {
 }
 
 evaluatePriorArguments <- function(covPriors, fixefPrior, residPrior,
-                                   dims, fixefNames, factorColumnNames, numGroupsPerFactor, callingEnv) {
+                                   dims, fixefNames, factorColumnNames, numGroupsPerFactor, callingEnv,
+                                   covStructures = getCovStructures(NULL, length(factorColumnNames))) {
   result <- list()
   defnEnv <- new.env()
   
   defnEnv$p <- defnEnv$n.fixef <- dims[["p"]]
   defnEnv$n <- defnEnv$n.obs   <- dims[["n"]]
   defnEnv$.fixefNames <- fixefNames
-  isLMM <- dims[["GLMM"]] == 0L
+  defnEnv$.isLMM <- isLMM <- dims[["GLMM"]] == 0L
   
   ## makes the names of distribution functions visible on top of the
   ## environment that a prior was written in
@@ -235,7 +237,7 @@ evaluatePriorArguments <- function(covPriors, fixefPrior, residPrior,
   result$fixefPrior <- evaluateFixefPrior(fixefPrior, getEvalEnv, callingEnv)
   if (isNumericFixefPrior(result$fixefPrior) && isLMM && dims[["REML"]] > 0L)
     stop("t/independent_ts/horseshoe distribution for fixed effects only supported when REML = FALSE")
-  result$covPriors  <- evaluateCovPriors(covPriors, factorColumnNames, numGroupsPerFactor, defnEnv, getEvalEnv, callingEnv)
+  result$covPriors  <- evaluateCovPriors(covPriors, factorColumnNames, numGroupsPerFactor, defnEnv, getEvalEnv, callingEnv, covStructures)
 
   if (isLMM) {
     environment(residualVarianceGammaPrior) <- defnEnv

@@ -116,3 +116,32 @@ test_that("compound symmetry is defined when the correlation goes to 1", {
   expect_gt(getME(fit, "par")[[5L]], 0.95)
   expect_true(all(is.finite(fixef(suppressMessages(suppressWarnings(refit(fit)))))))
 })
+
+test_that("sdcor priors apply to the parameters of the structure", {
+  for (term in c("ar1(0 + t | g)", "cs(0 + t | g, hom = TRUE)", "cs(0 + t | g)")) {
+    formula <- as.formula(paste("y ~ x.1 +", term))
+    fit <- blmer(formula, testData, cov.prior = sdcor(gamma(3, 0.5), beta(2, 3)))
+    
+    lmod <- lFormula(formula, testData)
+    devfun <- do.call(mkLmerDevfun, lmod)
+    numPar <- length(lmod$reTrms$par)
+    lower <- lmod$reTrms$lower
+    penalty <- function(par) {
+      corWidth <- 1 - lower[numPar]
+      -2 * sum(dgamma(par[-numPar], 3, 0.5, log = TRUE)) -
+        2 * (dbeta((par[numPar] - lower[numPar]) / corWidth, 2, 3, log = TRUE) - log(corWidth))
+    }
+    objective <- function(par) devfun(par) + penalty(par)
+    opt <- optim(lmod$reTrms$par, objective, method = "L-BFGS-B",
+                 lower = lower + 1e-6, upper = lmod$reTrms$upper - 1e-6, control = list(factr = 10))
+    par <- unname(getME(fit, "par"))
+    expect_equal(par, opt$par, tolerance = 1e-3)
+    expect_equal(fit@devcomp$cmp[["penalty"]], penalty(par), tolerance = 1e-6)
+    expect_same_fit(refit(fit), fit)
+  }
+  
+  expect_same_fit(blmer(y ~ x.1 + cs(1 + x.2 | g), testData, cov.prior = sdcor(cor = beta(4, 2))),
+                  blmer(y ~ x.1 + (1 + x.2 | g), testData, cov.prior = sdcor(cor = beta(4, 2))))
+  expect_same_fit(blmer(y ~ x.1 + diag(1 + x.2 | g), testData, cov.prior = sdcor),
+                  blmer(y ~ x.1 + diag(1 + x.2 | g), testData, cov.prior = wishart))
+})

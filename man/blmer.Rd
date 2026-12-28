@@ -25,7 +25,7 @@ bglmer(formula, data = NULL, family = gaussian,
 \arguments{
   \item{cov.prior}{a BLME \link[=bmerDist-class]{prior} or list of priors with allowable
     distributions: \code{wishart}, \code{invwishart}, \code{gamma},
-    \code{invgamma}, or \code{NULL}. Imposes a prior over the covariance of the random
+    \code{invgamma}, \code{sdcor}, \code{custom}, or \code{NULL}. Imposes a prior over the covariance of the random
     effects/modeled coefficients. Default is \code{wishart}. The \code{NULL} argument
     imposes flat priors over all relevant parameters.}
   \item{fixef.prior}{a BLME prior of family \code{normal}, \code{t}, \code{independent_ts},
@@ -80,7 +80,7 @@ bglmer(formula, data = NULL, family = gaussian,
   but permit fine-tuning of the model.
 
   Supported distributions are \code{gamma}, \code{invgamma}, \code{wishart},
-  \code{invwishart}, \code{NULL}, and \code{custom}.
+  \code{invwishart}, \code{sdcor}, \code{NULL}, and \code{custom}.
 
   The \code{common.scale} option, a logical, determines whether or
   not the prior applies to in the absolute-real world
@@ -95,11 +95,16 @@ bglmer(formula, data = NULL, family = gaussian,
 
   The structured covariance terms of \pkg{lme4} version 2.0.0 and later -
   \code{us}, \code{diag}, \code{cs}, and \code{ar1} - can be used in model formulas.
-  For these, a prior is evaluated at the full covariance matrix that is implied by the
-  structure's parameters; it is not a prior over the standard deviations and correlation
-  themselves. The default \code{wishart} prior applied to a \code{diag} term with separate
-  variances is equivalent to fitting independent terms, each with their own default prior.
-  \code{gamma} and \code{invgamma} priors remain limited to terms with a single coefficient.
+  For these, \code{wishart}, \code{invwishart}, and \code{custom} priors are evaluated at the full
+  covariance matrix that is implied by the structure's parameters. The default \code{wishart} prior
+  applied to a \code{diag} term with separate variances is equivalent to fitting independent terms,
+  each with their own default prior. \code{gamma} and \code{invgamma} priors remain limited to terms
+  with a single coefficient.
+  
+  To instead place priors on the standard deviations and correlations themselves, use
+  \code{sdcor}, for example \code{sdcor(sd = gamma(2.5, 0), cor = beta(2, 2))}. This is particularly
+  relevant for homogeneous structures (\code{hom = TRUE}, the default for \code{ar1}), as a prior on
+  the full matrix acts on their one standard deviation once for every coefficient.
 
   \strong{Fixed Effects Prior}
   
@@ -172,6 +177,9 @@ if (packageVersion("lme4") >= "2.0.0") {
   print(blmer(Reaction ~ Days + cs(1 + Days|Subject), sleepstudy,
               control = control,
               cov.prior = wishart))
+  print(blmer(Reaction ~ Days + cs(1 + Days|Subject), sleepstudy,
+              control = control,
+              cov.prior = sdcor(sd = gamma(2.5, 0), cor = beta(2, 2))))
 }
 
 ### Examples using a fixed effect prior ###

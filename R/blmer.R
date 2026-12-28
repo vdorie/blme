@@ -601,7 +601,7 @@ setPrior <- function(regression, cov.prior = NULL,
   priors <- evaluatePriorArguments(matchedCall$cov.prior, matchedCall$fixef.prior, matchedCall$resid.prior,
                                    regression@devcomp$dim, colnames(regression@pp$X), regression@cnms,
                                    as.integer(diff(regression@Gp) / sapply(regression@cnms, length)),
-                                   envir)
+                                   envir, getCovStructures(attr(regression, "reCovs"), length(regression@cnms)))
 
   if (!covMissing) regression@covPriors <- priors$covPriors
   if (!fixefMissing) regression@fixefPrior <- priors$fixefPrior
@@ -629,7 +629,7 @@ parsePrior <- function(regression, cov.prior = NULL,
   priors <- evaluatePriorArguments(matchedCall$cov.prior, matchedCall$fixef.prior, matchedCall$resid.prior,
                                    regression@devcomp$dim, colnames(regression@pp$X), regression@cnms,
                                    as.integer(diff(regression@Gp) / sapply(regression@cnms, length)),
-                                   envir)
+                                   envir, getCovStructures(attr(regression, "reCovs"), length(regression@cnms)))
 
   result <- list()
   if (!covMissing) result$covPriors <- priors$covPriors

@@ -24,7 +24,7 @@ setMethod("getPolynomialTerm", "ANY", function(object, ...) 0)
 
 fixefDistributions <- c("flat", "normal", "t", "independent_ts", "horseshoe")
 covDistributions   <- c("flat", "wishart", "invwishart",
-                        "gamma", "invgamma", "custom")
+                        "gamma", "invgamma", "sdcor", "custom")
 residDistributions <- c("flat", "gamma", "invgamma", "point")
 
 ## fixef priors that are not conjugate and so require that the fixed effects
@@ -352,6 +352,15 @@ lmmDistributions <- list(
     
     new("bmerPointDist", commonScale = FALSE, value = value)
   },
+  sdcor = function(sd = gamma, cor, common.scale = TRUE) {
+    common.scale <- blme:::deparseCommonScale(common.scale)
+    
+    ## components are evaluated on their own, as some distributions have
+    ## different meanings within this one
+    blme:::createSdCorDist(substitute(sd), if (!missing(cor)) substitute(cor), !missing(cor), common.scale,
+                           evalEnv = parent.frame(), defnEnv = parent.env(environment()),
+                           isLMM = .isLMM, level.dim = level.dim, covStructure = .covStructure)
+  },
   custom = function(fn, chol = FALSE, common.scale = TRUE, scale = "none") {
     matchedCall <- match.call()
     
@@ -429,6 +438,17 @@ glmmDistributions <- list(
     environment(.prior) <- environment()
     eval(substitute(.prior(df, scale, TRUE, posterior.scale), environment()),
          parent.frame())
+  },
+  sdcor = function(sd = gamma, cor) {
+    .prior <- blme:::lmmDistributions$sdcor
+    environment(.prior) <- environment()
+    
+    if (missing(cor))
+      eval(substitute(.prior(sd = sd, common.scale = TRUE), environment()),
+           parent.frame())
+    else
+      eval(substitute(.prior(sd = sd, cor = cor, common.scale = TRUE), environment()),
+           parent.frame())
   },
   custom = function(fn, chol = FALSE, scale = "none") {
     .prior <- blme:::lmmDistributions$custom

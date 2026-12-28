@@ -19,6 +19,7 @@ S3method(toString, bmerWishartDist)
 S3method(toString, bmerInvWishartDist)
 S3method(toString, bmerGammaDist)
 S3method(toString, bmerInvGammaDist)
+S3method(toString, bmerSdCorDist)
 
 importFrom(methods, is, isGeneric, new, representation, show)
 importFrom(methods, setClass, setGeneric, setMethod)

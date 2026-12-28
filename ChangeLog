@@ -2,7 +2,8 @@
 
   * Priors given as calls, e.g. `wishart(df = 5)`, can now be passed to `blmer` and `bglmer` through the arguments of other functions, including `...`. Variables in such priors are looked up where the prior was written; for formulas, e.g. `g ~ wishart(df = k)`, this was previously the function calling `blmer`.
   * Fixed `resid.prior` not working when given as a variable.
-  * Added support for the structured covariance terms of lme4 >= 2.0.0: `us`, `diag`, `cs`, and `ar1`. Priors apply to the implied covariance matrix.
+  * Added support for the structured covariance terms of lme4 >= 2.0.0: `us`, `diag`, `cs`, and `ar1`. Unless given with `sdcor`, priors apply to the implied covariance matrix.
+  * Added `sdcor` covariance prior, which applies separate priors to standard deviations (`gamma` or `invgamma`) and correlations (`beta` or `lkj`).
   * `bglmer` accepts `par` in a list of starting values with lme4 >= 2.0.0, as in `glmer`.
   * Fixed `bglmer` ignoring its priors when called with a gaussian family, which redirects to `blmer`.
   * Fixed `n.grps` and `j.k` raising an error when used in `bglmer` covariance priors.
