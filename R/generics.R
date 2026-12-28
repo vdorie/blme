@@ -46,3 +46,20 @@ summary.summary.bmerMod <- function(object, varcov = TRUE, ...) {
 vcov.summary.bmerMod <- function(object, correlation = TRUE, ...) {
   getS3method("vcov", "summary.merMod")(object, correlation, ...)
 }
+
+## Used directly and by confint. lme4 profiles the likelihood, starting from the
+## estimates that it is given, so with priors it either fails to find that they
+## are at the optimum or it returns a profile that doesn't involve the priors.
+profile.bmerMod <- function(fitted, ...)
+{
+  profileMethod <- getS3method("profile", "merMod", envir = getNamespace("lme4"))
+  if (!anyPriorsApplied(fitted@priors)) return(profileMethod(fitted, ...))
+  
+  alternatives <- "for confidence intervals, use confint with method = \"boot\", or with method = \"Wald\" for fixed effects"
+  result <- tryCatch(profileMethod(fitted, ...), error = function(e)
+    stop("unable to profile a model with priors, as only the likelihood is considered (",
+         conditionMessage(e), "); ", alternatives, call. = FALSE))
+  warning("profile is of the likelihood and ignores priors; ", alternatives, call. = FALSE)
+  
+  result
+}

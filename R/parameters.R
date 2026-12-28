@@ -62,22 +62,31 @@ getStartingValues <- function(userStart, devFunEnv, parInfo) {
     
     offset <- offset + parLength
   }
-  moveStartInsideBounds(start, getBounds(parInfo, "lower"),
+  lower <- getBounds(parInfo, "lower")
+  upper <- if (!is.null(parInfo$theta$upper)) getBounds(parInfo, "upper") else rep(Inf, length(lower))
+  moveStartInsideBounds(start, lower, upper,
                         unlist(lapply(parInfo, function(par.i) par.i$default(devFunEnv))))
 }
 
 ## values on the boundary, e.g. from a singular fit, can be at or outside of
 ## the bounds that priors impose, where the objective is infinite, so replace
 ## them with defaults
-moveStartInsideBounds <- function(start, lower, default) {
-  outside <- start < lower | (start == lower & lower > 0)
+moveStartInsideBounds <- function(start, lower, upper, default) {
+  outside <- is.na(start) | start < lower | (start == lower & lower > 0) | start > upper
   start[outside] <- default[outside]
   start
 }
 
 extractParameterListFromFit <- function(fit, blmerControl) {
   lme4Version <- packageVersion("lme4")
-  result <- if (lme4Version >= "2.0.0") list(par = fit@theta) else list(theta = fit@theta)
+  result <- if (lme4Version >= "2.0.0") {
+    reCovs <- get("getReCovs", getNamespace("lme4"))(fit)
+    ## the parameters of structured covariances can't be recovered from theta
+    ## if a variance is 0, so use the ones that were stored
+    list(par = if (anyStructured(reCovs)) fit@optinfo$val[seq_along(fit@lower)] else fit@theta)
+  } else {
+    list(theta = fit@theta)
+  }
   if (blmerControl$fixefOptimizationType == FIXEF_OPTIM_NUMERIC) {
     if (fit@devcomp$dims[["GLMM"]] != 0L)
       result$beta <- fit@beta
@@ -89,6 +98,9 @@ extractParameterListFromFit <- function(fit, blmerControl) {
   }
   result
 }
+
+anyStructured <- function(reCovs)
+  !all(vapply(reCovs, is, logical(1L), "Covariance.us"))
 
 getBounds <- function(parInfo, direction) {
   result <- numeric(sum(sapply(parInfo, function(par.i) par.i$length)))
@@ -114,16 +126,23 @@ getBounds <- function(parInfo, direction) {
 getParInfo <- function(pred, resp, ranefStructure, blmerControl, priors) {
   numPars <- 1L
   lme4Version <- packageVersion("lme4")
+  thetaBounds <- getThetaBounds(ranefStructure, priors$covPriors)
   result <- list(
     theta=list(
       length=ranefStructure$numCovParameters,
-      lower=getThetaLowerBounds(ranefStructure, priors$covPriors),
-      default=function(devFunEnv) pred$theta
+      lower=thetaBounds$lower,
+      default=function(devFunEnv) {
+        if (is.null(devFunEnv$mkPar)) return(pred$theta)
+        par <- devFunEnv$mkPar(pred$theta)
+        ## correlations aren't identified when the variances are 0
+        par[is.na(par)] <- 0
+        par
+      }
     )
   )
 
   if (lme4Version >= "2.0.0")
-    result$theta$upper <- ranefStructure$upper
+    result$theta$upper <- thetaBounds$upper
 
   if (blmerControl$fixefOptimizationType == FIXEF_OPTIM_NUMERIC) {
     numPars <- numPars + 1L
