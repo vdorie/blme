@@ -130,7 +130,9 @@ createSdCorDist <- function(sd, cor, hasCor, common.scale, evalEnv, defnEnv, isL
   
   corPrior <- NULL
   if (level.dim > 1L && covStructure$type != "diag") {
-    if (!hasCor) cor <- if (covStructure$type == "us") quote(lkj) else quote(beta)
+    ## other structures, e.g. toep in development versions of lme4, have more
+    hasSingleCor <- level.dim == 2L || covStructure$type %in% c("cs", "ar1")
+    if (!hasCor) cor <- if (hasSingleCor && covStructure$type != "us") quote(beta) else quote(lkj)
     
     lower <- if (covStructure$type == "cs") -1 / (level.dim - 1) else -1
     corPrior <- evaluateComponent(cor, list(
@@ -152,8 +154,8 @@ createSdCorDist <- function(sd, cor, hasCor, common.scale, evalEnv, defnEnv, isL
       }), "cor")
     
     if (is(corPrior, "bmerBetaCorDist")) {
-      if (covStructure$type == "us" && level.dim > 2L)
-        stop("beta prior requires a single correlation; use lkj for unstructured covariances with more than two coefficients")
+      if (!hasSingleCor)
+        stop("beta prior requires a single correlation; use lkj for covariances that have more than one")
       corPrior@lower <- lower
     } else if (is(corPrior, "bmerLKJCorDist")) {
       corPrior@level.dim <- as.integer(level.dim)

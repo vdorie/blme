@@ -145,3 +145,31 @@ test_that("sdcor priors apply to the parameters of the structure", {
   expect_same_fit(blmer(y ~ x.1 + diag(1 + x.2 | g), testData, cov.prior = sdcor),
                   blmer(y ~ x.1 + diag(1 + x.2 | g), testData, cov.prior = wishart))
 })
+
+test_that("structures with several correlations are supported", {
+  ## only in development versions of lme4 as of 2.1-0
+  skip_if(is.null(methods::getClassDef("Covariance.toep", asNamespace("lme4"))))
+  
+  formula <- y ~ x.1 + toep(0 + t | g)
+  expect_error(blmer(formula, testData, cov.prior = sdcor(cor = beta)), "single correlation")
+  
+  lmod <- lFormula(formula, testData)
+  devfun <- do.call(mkLmerDevfun, lmod)
+  objective <- function(par, exponent) {
+    dev <- devfun(par)
+    Lambdat <- as.matrix(environment(devfun)$pp$Lambdat[1:4, 1:4])
+    dev - 2 * exponent(crossprod(Lambdat))
+  }
+  exponents <- list(
+    wishart = function(Sigma) 0.75 * log(det(Sigma)),
+    "sdcor(gamma(3, 0.5), lkj(2))" = function(Sigma)
+      sum(dgamma(sqrt(diag(Sigma)), 3, 0.5, log = TRUE)) + log(det(cov2cor(Sigma)))
+  )
+  for (cov.prior in names(exponents)) {
+    fit <- blmer(formula, testData, cov.prior = cov.prior)
+    opt <- optim(lmod$reTrms$par, objective, method = "L-BFGS-B", exponent = exponents[[cov.prior]],
+                 lower = lmod$reTrms$lower + 1e-6, upper = lmod$reTrms$upper - 1e-6, control = list(factr = 10))
+    expect_equal(unname(getME(fit, "par")), opt$par, tolerance = 2e-3)
+    expect_same_fit(refit(fit), fit)
+  }
+})

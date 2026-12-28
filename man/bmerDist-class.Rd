@@ -151,7 +151,8 @@
        cover the values that the correlation can take, from -1 to 1 or, for \code{cs} with \eqn{d}
        coefficients, from \eqn{-1 / (d - 1)} to 1. Default for \code{cs} and \code{ar1}.
      \item \code{lkj(shape = 1.75)} - density proportional to the determinant of the correlation
-       matrix raised to the power \code{shape - 1}. Default for unstructured terms. With two
+       matrix raised to the power \code{shape - 1}. Default for unstructured terms, and any other
+       with more than one correlation. With two
        coefficients it is equivalent to a \code{beta} with both shapes equal. For \code{cs} and
        \code{ar1} it is evaluated at the implied correlation matrix.
    }
