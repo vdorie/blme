@@ -25,35 +25,66 @@ getThetaUpperBoundsForDimension <- function(d) {
 }
 
 ## covariance priors have infinite deviance when the covariance is singular,
-## which derails the optimizers if they step onto the boundary, so keep the
-## diagonal strictly positive for any factor with a prior
-getThetaLowerBounds <- function(ranefStructure, covPriors) {
-  result <- ranefStructure$lower
-  offset <- 0L
-  for (i in seq_len(ranefStructure$numFactors)) {
-    d <- ranefStructure$numCoefPerFactor[i]
-    numPars <- (d * (d + 1L)) %/% 2L
-    if (i <= length(covPriors) && is(covPriors[[i]], "bmerDist")) {
-      lower.i <- result[offset + seq_len(numPars)]
-      lower.i[lower.i == 0] <- sqrt(.Machine$double.eps)
-      result[offset + seq_len(numPars)] <- lower.i
-    }
-    offset <- offset + numPars
-  }
+## which derails the optimizers if they step onto the boundary, so stay off of
+## it for any factor with a prior. The boundary is where a diagonal element
+## or standard deviation is 0, or where the correlation of a structured
+## covariance is at one of its limits. For compound symmetry with more than two
+## coefficients, theta is itself 0 / 0 at those limits, prior or not.
+getThetaBounds <- function(ranefStructure, covPriors) {
+  hasPrior <- vapply(seq_len(ranefStructure$numFactors), function(i)
+    i <= length(covPriors) && is(covPriors[[i]], "bmerDist"), logical(1L))
+  hasPrior    <- rep(hasPrior, ranefStructure$numCovParametersPerFactor)
+  isUndefined <- rep(ranefStructure$undefinedOnBoundary, ranefStructure$numCovParametersPerFactor)
   
-  result
+  lower <- ranefStructure$lower
+  upper <- ranefStructure$upper
+  offset <- sqrt(.Machine$double.eps)
+  
+  ## without a prior, standard deviations of 0 are fine
+  moveLower <- is.finite(lower) & (hasPrior | (isUndefined & lower != 0))
+  moveUpper <- is.finite(upper) & (hasPrior | isUndefined)
+  lower[moveLower] <- lower[moveLower] + offset
+  upper[moveUpper] <- upper[moveUpper] - offset
+  
+  list(lower = lower, upper = upper)
 }
 
-## TODO: this should eventually not assume the ranef structure but instead
-## suck it from Lind and theta, if possible
+## type and whether or not there is a single standard deviation for each term;
+## before lme4 2.0.0 reCovs is NULL and everything is unstructured
+getCovStructures <- function(reCovs, numFactors) {
+  if (is.null(reCovs))
+    return(rep(list(list(type = "us", isHomogeneous = FALSE)), numFactors))
+  
+  lapply(reCovs, function(reCov) list(
+    type = sub("^Covariance\\.", "", class(reCov)[1L]),
+    isHomogeneous = !is(reCov, "Covariance.us") && reCov@hom
+  ))
+}
+
+## numCovParameters counts those that are optimized over, which for structured
+## covariances is not the length of theta
 getRanefStructure <- function(pred, resp, reTrms) {
-  ranefStructure <- list(numCovParameters = sum(sapply(reTrms$cnms, function(cnm) { d <- length(cnm); d * (d + 1) / 2; })),
-                         numRanefPerFactor = diff(reTrms$Gp),
+  ranefStructure <- list(numRanefPerFactor = diff(reTrms$Gp),
                          numCoefPerFactor = as.integer(sapply(reTrms$cnms, length)),
                          numFactors = length(reTrms$cnms))
   ranefStructure$numGroupsPerFactor <- as.integer(ranefStructure$numRanefPerFactor / ranefStructure$numCoefPerFactor + 0.5)
-  ranefStructure$lower <- as.numeric(unlist(sapply(ranefStructure$numCoefPerFactor, getThetaLowerBoundsForDimension)))
-  ranefStructure$upper <- as.numeric(unlist(sapply(ranefStructure$numCoefPerFactor, getThetaUpperBoundsForDimension)))
+  
+  if (is.null(reTrms$reCovs)) {
+    lower <- lapply(ranefStructure$numCoefPerFactor, getThetaLowerBoundsForDimension)
+    upper <- lapply(ranefStructure$numCoefPerFactor, getThetaUpperBoundsForDimension)
+    ranefStructure$undefinedOnBoundary <- rep(FALSE, ranefStructure$numFactors)
+  } else {
+    lme4Namespace <- getNamespace("lme4")
+    lower <- lapply(reTrms$reCovs, get("getLower", lme4Namespace))
+    upper <- lapply(reTrms$reCovs, get("getUpper", lme4Namespace))
+    ranefStructure$undefinedOnBoundary <-
+      vapply(reTrms$reCovs, is, logical(1L), "Covariance.cs") & ranefStructure$numCoefPerFactor > 2L
+  }
+  ranefStructure$covStructures <- getCovStructures(reTrms$reCovs, ranefStructure$numFactors)
+  ranefStructure$numCovParametersPerFactor <- lengths(lower, use.names = FALSE)
+  ranefStructure$numCovParameters <- sum(ranefStructure$numCovParametersPerFactor)
+  ranefStructure$lower <- as.numeric(unlist(lower))
+  ranefStructure$upper <- as.numeric(unlist(upper))
   
   ranefStructure
 }

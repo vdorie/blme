@@ -25,14 +25,14 @@ bglmer(formula, data = NULL, family = gaussian,
 \arguments{
   \item{cov.prior}{a BLME \link[=bmerDist-class]{prior} or list of priors with allowable
     distributions: \code{wishart}, \code{invwishart}, \code{gamma},
-    \code{invgamma}, or \code{NULL}. Imposes a prior over the covariance of the random
+    \code{invgamma}, \code{sdcor}, \code{custom}, or \code{NULL}. Imposes a prior over the covariance of the random
     effects/modeled coefficients. Default is \code{wishart}. The \code{NULL} argument
     imposes flat priors over all relevant parameters.}
   \item{fixef.prior}{a BLME prior of family \code{normal}, \code{t}, \code{independent_ts},
     \code{horseshoe}, or \code{NULL}.
     Imposes a prior over the fixed effects/modeled coefficients.
     Default is \code{NULL}.}
-  \item{resid.prior}{a BLME prior of family \code{gamma}, \code{invamma}, \code{point}
+  \item{resid.prior}{a BLME prior of family \code{gamma}, \code{invgamma}, \code{point}
     or \code{NULL}. Imposes a prior over the noise/residual variance, also known as common scale
     parameter or the conditional variance given the random effects.
     Default is \code{NULL}.}
@@ -57,9 +57,6 @@ bglmer(formula, data = NULL, family = gaussian,
   model components. For the specifics of any distribution listed below,
   see the \link[=bmerDist-class]{distributions} page.
 
-  Structured covariance terms, such as \code{diag}, \code{cs}, and \code{ar1}, available
-  in \pkg{lme4} version 2.0.0 and later, are not currently supported.
-  
   \strong{Covariance Prior}
   
   The \code{cov.prior} argument applies a prior over the
@@ -78,12 +75,12 @@ bglmer(formula, data = NULL, family = gaussian,
 }
   
   If the \dQuote{\code{factor.name ~}} construct is omitted, the prior
-  is interpretted as a default and applied to all factors that
+  is interpreted as a default and applied to all factors that
   lack specific priors of their own. Options are not required,
   but permit fine-tuning of the model.
 
   Supported distributions are \code{gamma}, \code{invgamma}, \code{wishart},
-  \code{invwishart}, \code{NULL}, and \code{custom}.
+  \code{invwishart}, \code{sdcor}, \code{NULL}, and \code{custom}.
 
   The \code{common.scale} option, a logical, determines whether or
   not the prior applies to in the absolute-real world
@@ -95,6 +92,19 @@ bglmer(formula, data = NULL, family = gaussian,
 
   Other options are specified along with the specific distributions and
   defaults are explained in the blme \link[=bmerDist-class]{distributions} page.  
+
+  The structured covariance terms of \pkg{lme4} version 2.0.0 and later -
+  \code{us}, \code{diag}, \code{cs}, and \code{ar1} - can be used in model formulas.
+  For these, \code{wishart}, \code{invwishart}, and \code{custom} priors are evaluated at the full
+  covariance matrix that is implied by the structure's parameters. The default \code{wishart} prior
+  applied to a \code{diag} term with separate variances is equivalent to fitting independent terms,
+  each with their own default prior. \code{gamma} and \code{invgamma} priors remain limited to terms
+  with a single coefficient.
+  
+  To instead place priors on the standard deviations and correlations themselves, use
+  \code{sdcor}, for example \code{sdcor(sd = gamma(2.5, 0), cor = beta(2, 2))}. This is particularly
+  relevant for homogeneous structures (\code{hom = TRUE}, the default for \code{ar1}), as a prior on
+  the full matrix acts on their one standard deviation once for every coefficient.
 
   \strong{Fixed Effects Prior}
   
@@ -114,6 +124,17 @@ bglmer(formula, data = NULL, family = gaussian,
   effect prior. The supported distributions are \code{point}, \code{gamma},
   \code{invgamma}.
 
+  \strong{Calling From Other Functions}
+
+  Priors can be passed through the arguments of other functions, including by way of
+  \code{\dots}, so that for \code{f <- function(p) blmer(y ~ x + (1 | g), cov.prior = p)}
+  one can call \code{f(wishart(df = 5))}. Variables in a prior are looked up where the prior was
+  written. As the names of the distributions only have meaning to \code{blmer} and \code{bglmer},
+  this does not work if the intermediate function evaluates its argument or if it returns
+  before the model is fit. In those cases use a string or a quoted call, for example
+  \code{"wishart(df = 5)"} or \code{quote(wishart(df = 5))}. Variables in these are looked up from
+  where \code{blmer} or \code{bglmer} is called.
+
 }
 \value{
   An object of class \code{"\linkS4class{bmerMod}"}, for which many methods
@@ -128,7 +149,7 @@ data("sleepstudy", package = "lme4")
 
 ### Examples using a covariance prior ##
 
-# Here we are ignoring convergence warnings just to illustate how the package
+# Here we are ignoring convergence warnings just to illustrate how the package
 # is used: this is not a good idea in practice..
 control <- lmerControl(check.conv.grad = "ignore")
 (fm1 <- blmer(Reaction ~ Days + (0 + Days|Subject), sleepstudy,
@@ -150,6 +171,16 @@ penaltyFn <- function(sigma)
 (fm5 <- blmer(Reaction ~ Days + (0 + Days|Subject), sleepstudy,
               cov.prior = custom(penaltyFn, chol = TRUE, scale = "log")))
 
+
+# Structured covariance
+if (packageVersion("lme4") >= "2.0.0") {
+  print(blmer(Reaction ~ Days + cs(1 + Days|Subject), sleepstudy,
+              control = control,
+              cov.prior = wishart))
+  print(blmer(Reaction ~ Days + cs(1 + Days|Subject), sleepstudy,
+              control = control,
+              cov.prior = sdcor(sd = gamma(2.5, 0), cor = beta(2, 2))))
+}
 
 ### Examples using a fixed effect prior ###
 (fm6 <- blmer(Reaction ~ Days + (1 + Days|Subject), sleepstudy,

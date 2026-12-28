@@ -83,7 +83,9 @@ optimizeLmer <- function(devfun,
       ##   rho$pp$theta=0, opt$par=0.08
       theta0 <- if (lme4Version >= "2.0.0") rho$mkPar(rho$pp$theta) else rho$pp$theta
       par0 <- opt$par
-      par0[seq_along(theta0)] <- theta0
+      ## correlations of structured covariances can't always be recovered
+      identified <- which(!is.na(theta0))
+      par0[identified] <- theta0[identified]
     }
 
     if (any(

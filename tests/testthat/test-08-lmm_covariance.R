@@ -154,3 +154,10 @@ test_that("blmer accepts starting values on the boundary", {
     expect_equal(fit@theta, fit0@theta, tolerance = 1.0e-4)
   }
 })
+
+test_that("improper scales can be given as matrices", {
+  fit <- blmer(y ~ x.1 + (1 + x.1 | g.1), testData, cov.prior = NULL)
+  parsePrior <- blme:::parsePrior
+  expect_equal(parsePrior(fit, wishart(scale = matrix(Inf, 2, 2)))[[1L]], parsePrior(fit, wishart(scale = Inf))[[1L]])
+  expect_equal(parsePrior(fit, invwishart(scale = matrix(0, 2, 2)))[[1L]], parsePrior(fit, invwishart(scale = 0))[[1L]])
+})

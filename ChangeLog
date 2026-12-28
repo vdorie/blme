@@ -1,3 +1,17 @@
+2026-12-28 Vincent Dorie <vdorie@gmail.com>
+
+  * Priors given as calls, e.g. `wishart(df = 5)`, can now be passed to `blmer` and `bglmer` through the arguments of other functions, including `...`. Variables in such priors are looked up where the prior was written; for formulas, e.g. `g ~ wishart(df = k)`, this was previously the function calling `blmer`.
+  * Fixed `resid.prior` not working when given as a variable.
+  * Added support for the structured covariance terms of lme4 >= 2.0.0: `us`, `diag`, `cs`, and `ar1`. Unless given with `sdcor`, priors apply to the implied covariance matrix.
+  * Added `sdcor` covariance prior, which applies separate priors to standard deviations (`gamma` or `invgamma`) and correlations (`beta` or `lkj`).
+  * `bglmer` accepts `par` in a list of starting values with lme4 >= 2.0.0, as in `glmer`.
+  * Fixed `bglmer` ignoring its priors when called with a gaussian family, which redirects to `blmer`.
+  * Fixed `n.grps` and `j.k` raising an error when used in `bglmer` covariance priors.
+  * Profiling a model with priors, including by `confint`, now raises an informative error when it fails and otherwise warns that the priors are ignored.
+  * Fixed `invwishart` with a scale matrix of 0s, and `wishart` with one of all `Inf`.
+  * Documented the `blmer` defaults for `invgamma` and `invwishart` priors, where only those of `bglmer` were listed.
+  * Now requires R >= 3.2.0.
+
 2026-10-09 Vincent Dorie <vdorie@gmail.com>
 
   * Added `independent_ts` fixed effects prior, which applies independent univariate t distributions to each coefficient.
