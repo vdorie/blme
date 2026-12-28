@@ -131,8 +131,7 @@ optimizeLmer <- function(devfun,
     }
   }
   if (!is.null(boundary.tol) && boundary.tol > 0) {
-    if (exists("check.boundary", lme4Namespace))
-      opt <- get("check.boundary", lme4Namespace)(rho, opt, devfun, boundary.tol)
+    opt <- get("check.boundary", lme4Namespace)(rho, opt, devfun, boundary.tol)
   }
   
   opt

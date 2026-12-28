@@ -1,29 +1,18 @@
 context("blmer numerical results with cov prior")
 
 source(system.file("common", "lmmData.R", package = "blme"))
-lme4Version <- packageVersion("lme4")
 control <- lmerControl(optimizer = "Nelder_Mead")
 
 test_that("blmer fits test data with gamma prior(TRUE), matching previous version", {
   cov.prior <- "g.1 ~ gamma(rate = 0.5)"
   fit <- blmer(y ~ x.1 + x.2 + (1 | g.1), testData, cov.prior = cov.prior, control = control)
-  if (lme4Version < "1.1-8") {
-    expect_equal(fit@theta, 0.626025390625)
-  } else {
-    expect_equal(fit@theta, 0.626021723159)
-  }
+  expect_equal(fit@theta, 0.626021723159)
 })
 
 test_that("blmer fits test data with invgamma prior(TRUE), matching previous version", {
   cov.prior <- "g.1 ~ invgamma(scale = 2.0)"
   fit <- blmer(y ~ x.1 + x.2 + (1 | g.1), testData, cov.prior = cov.prior, control = control)
-  if (lme4Version < "1.1-4") {
-    expect_equal(fit@theta, 0.93956054688)
-  } else if (lme4Version < "1.1-8") {
-    expect_equal(fit@theta, 0.93955078125)
-  } else {
-    expect_equal(fit@theta, 0.93955687941)
-  }
+  expect_equal(fit@theta, 0.93955687941)
 })
 
 test_that("blmer fits test data with wishart prior(TRUE), matching previous version", {
@@ -41,45 +30,25 @@ test_that("blmer fits test data with invwishart prior(TRUE), matching previous v
 test_that("blmer fits test data with gamma prior('var', FALSE),  matching previous version", {
   cov.prior <- "g.1 ~ gamma(shape = 1.75, rate = 2, posterior.scale = 'var', common.scale = FALSE)"
   fit <- blmer(y ~ x.1 + x.2 + (1 | g.1), testData, cov.prior = cov.prior, control = control)
-  if (lme4Version < "1.1-8") {
-    expect_equal(fit@theta, 0.435458984375)
-  } else {
-    expect_equal(fit@theta, 0.435465082534)
-  }
+  expect_equal(fit@theta, 0.435465082534)
 })
 
 test_that("blmer fits test data with invgamma prior('var', FALSE), matching previous version", {
   cov.prior <- "g.1 ~ invgamma(scale = 0.5, posterior.scale = 'var', common.scale = FALSE)"
   fit <- blmer(y ~ x.1 + x.2 + (1 | g.1), testData, cov.prior = cov.prior, control = control)
-  if (lme4Version < "1.1-4") {
-    expect_equal(fit@theta, 0.460400390625)
-  } else if (lme4Version < "1.1-8") {
-    expect_equal(fit@theta, 0.460410156250)
-  } else {
-    expect_equal(fit@theta, 0.460406488784)
-  }
+  expect_equal(fit@theta, 0.460406488784)
 })
 
 test_that("blmer fits test data with gamma prior('sd', FALSE), matching previous version", {
   cov.prior <- "g.1 ~ gamma(rate = 2, posterior.scale = 'sd', common.scale = FALSE)"
   fit <- blmer(y ~ x.1 + x.2 + (1 | g.1), testData, cov.prior = cov.prior, control = control)
-  if (lme4Version < "1.1-8") {
-    expect_equal(fit@theta, 0.476779702210)
-  } else {
-    expect_equal(fit@theta, 0.476774614593)
-  }
+  expect_equal(fit@theta, 0.476774614593)
 })
 
 test_that("blmer fits test data with invgamma prior('sd', FALSE), matching previous version", {
   cov.prior <- "g.1 ~ invgamma(scale = 0.5, posterior.scale = 'sd', common.scale = FALSE)"
   fit <- blmer(y ~ x.1 + x.2 + (1 | g.1), testData, cov.prior = cov.prior, control = control)
-  if (lme4Version < "1.1-4") {
-    expect_equal(fit@theta, 0.452841796875)
-  } else if (lme4Version < "1.1-8") {
-    expect_equal(fit@theta, 0.452832031250)
-  } else {
-    expect_equal(fit@theta, 0.452838129409)
-  }
+  expect_equal(fit@theta, 0.452838129409)
 })
 
 test_that("blmer fits test data with wishart prior(FALSE), matching previous version", {

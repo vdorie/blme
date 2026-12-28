@@ -143,10 +143,10 @@ blmer <- function(formula, data = NULL, REML = TRUE,
       )
     }
   
-  ## dirty hacks to give some backwards lme4 compatibility
+  ## arguments of checkConv depend on the version of lme4
   cc <- NULL
   lme4Namespace <- getNamespace("lme4")
-  if (exists("checkConv", lme4Namespace) && !is.null(control$checkConv)) {
+  if (!is.null(control$checkConv)) {
     checkConv <- get("checkConv", lme4Namespace)
     args <- list(
       derivs=attr(opt, "derivs"),
@@ -165,7 +165,7 @@ blmer <- function(formula, data = NULL, REML = TRUE,
   }
 
   args <- list(rho = rho, opt = opt, reTrms = lmod$reTrms, fr = lmod$fr, mc = mcout)
-  if ("lme4conv" %in% names(formals(mkMerMod))) args$lme4conv <- cc
+  args$lme4conv <- cc
   result <- do.call(mkMerMod, args, TRUE)
   result <- repackageMerMod(result, opt, rho)
   
@@ -279,12 +279,13 @@ bglmer <- function(
   lme4Version <- packageVersion("lme4")
   ## FIXME: perhaps should be in glFormula instead??
   if (is.list(start)) {
-    start.bad <- setdiff(names(start),c("theta","fixef",if (lme4Version >= "2.0.0") "par"))
+    startNames <- c("theta", "fixef")
+    if (lme4Version >= "2.0.0") startNames <- c(startNames, "par")
+    start.bad <- setdiff(names(start), startNames)
     if (length(start.bad)>0) {
-      stop(sprintf("bad name(s) for start vector (%s); should be %s and/or %s",
+      stop(sprintf("bad name(s) for start vector (%s); should be %s",
                    paste(start.bad,collapse=", "),
-                   shQuote("theta"),
-                   shQuote("fixef")),call.=FALSE)
+                   paste(shQuote(startNames), collapse=" and/or ")),call.=FALSE)
     }
     if (!is.null(start$fixef) && nAGQ==0)
       stop("should not specify both start$fixef and nAGQ==0")
@@ -307,7 +308,6 @@ bglmer <- function(
     stop("fixef.prior requires nAGQ > 0")
   
   runInitStep <-
-    lme4Version <= "1.1-7" ||
     identical(control$nAGQ0initStep, TRUE) ||
     (lme4Version >= "2.0.0" && nAGQinit == 0L)
   if (runInitStep) {
@@ -386,25 +386,22 @@ bglmer <- function(
   }
 
   cc <- if (!calc.derivs) NULL else {
-    if (exists("checkConv", lme4Namespace)) {
-      if (verbose > 10) cat("checking convergence\n")
-      checkConv <- get("checkConv", lme4Namespace)
-      args <- list(
-        derivs=attr(opt, "derivs"),
-        coefs=opt$par,
-        ctrl=control$checkConv, 
-        lbound=rho$lower
-      )
-      if ("ubound" %in% names(formals(checkConv)))
-        args$ubound <- rho$upper
-      if ("nobs" %in% names(formals(checkConv)))
-        args$nobs <- nobs
-      if ("ndim" %in% names(formals(checkConv)))
-        args$ndim <- npar
+    if (verbose > 10) cat("checking convergence\n")
+    checkConv <- get("checkConv", lme4Namespace)
+    args <- list(
+      derivs=attr(opt, "derivs"),
+      coefs=opt$par,
+      ctrl=control$checkConv, 
+      lbound=rho$lower
+    )
+    if ("ubound" %in% names(formals(checkConv)))
+      args$ubound <- rho$upper
+    if ("nobs" %in% names(formals(checkConv)))
+      args$nobs <- nobs
+    if ("ndim" %in% names(formals(checkConv)))
+      args$ndim <- npar
 
-      do.call(checkConv, args)
-    }
-    else NULL
+    do.call(checkConv, args)
   }
   
   ## prepare output
@@ -415,7 +412,7 @@ bglmer <- function(
     fr=glmod$fr,
     mc=mcout
   )
-  if ("lme4conv" %in% names(formals(mkMerMod))) args$lme4conv <- cc
+  args$lme4conv <- cc
   result <- do.call(mkMerMod, args, TRUE)
   result <- repackageMerMod(result, opt, environment(devfun))
   
@@ -464,7 +461,6 @@ repackageMerMod <- function(merMod, opt, devFunEnv) {
   }
   
   if (!is.null(merMod@optinfo)) {
-    lme4Version <- packageVersion("lme4")
     parLength <- devFunEnv$parInfo$theta$length
     if (!isLMM && !is.null(devFunEnv$parInfo$beta)) parLength <- parLength + devFunEnv$parInfo$beta$length
     ## with nAGQ = 0, beta is in parInfo but profiled out
@@ -727,9 +723,7 @@ refit.bmerMod <- function(
   rr <- if (isLMM(object))
     mkRespMod(model.frame(object), REML = object@resp$REML)
   else if (isGLMM(object)) {
-    modelFrame <- model.frame(object) ## NOTE: blme change
-    if (lme4Version <= "1.1-6") modelFrame$mustart <- object@resp$mu
-    mkRespMod(modelFrame, family = family(object))
+    mkRespMod(model.frame(object), family = family(object))
   } else
     stop("refit.bmerMod not working for nonlinear mixed models.")
   
@@ -762,8 +756,7 @@ refit.bmerMod <- function(
   hasDispersionArgs <- "dispProfile" %in% names(formals(glmerPwrssUpdate))
   if (isGLMM(object)) {
     GQmat <- GHrule(nAGQ)
-    args <- list(pp, rr, control$tolPwrss, GQmat)
-    if (lme4Version > "1.1-7") args$maxit <- maxit
+    args <- list(pp, rr, control$tolPwrss, GQmat, maxit = maxit)
     if (nAGQ > 1) args$grpFac <- object@flist[[1]]
     if (hasDispersionArgs) {
       args$dispProfile <- identical(if (is.null(control$disp_method)) "moment" else control$disp_method, "moment")
@@ -901,19 +894,16 @@ refit.bmerMod <- function(
     calc.derivs=calc.derivs
   )
   # NOTE: blmer changes meaningfully end
-  cc <- NULL
-  if (exists("checkConv", lme4Namespace)) {
-    checkConv <- get("checkConv", lme4Namespace)
-    args <- list(
-      derivs=attr(opt,"derivs"),
-      coefs=opt$par,
-      ctrl=control$checkConv,
-      lbound=lower
-    )
-    if ("ubound" %in% names(formals(checkConv)))
-      args$ubound <- upper
-    cc <- do.call(checkConv, args)
-  }
+  checkConv <- get("checkConv", lme4Namespace)
+  args <- list(
+    derivs=attr(opt,"derivs"),
+    coefs=opt$par,
+    ctrl=control$checkConv,
+    lbound=lower
+  )
+  if ("ubound" %in% names(formals(checkConv)))
+    args$ubound <- upper
+  cc <- do.call(checkConv, args)
   
   if (isGLMM(object)) rr$setOffset(baseOffset)
   
@@ -924,7 +914,7 @@ refit.bmerMod <- function(
     fr=object@frame,
     mc=getCall(object)
   )
-  if ("lme4conv" %in% names(formals(mkMerMod))) args$lme4conv <- cc
+  args$lme4conv <- cc
   result <- do.call(mkMerMod, args, TRUE, sys.frame(0))
   repackageMerMod(result, opt, environment(ff)) 
 }

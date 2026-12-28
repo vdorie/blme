@@ -28,12 +28,13 @@ test_that("bglmer fits with nAGQ = 0 and with starting values when skipping that
   expect_error(bglmer(y ~ x.1 + x.2 + (1 | g), testData, family = binomial(), nAGQ = 0,
                       fixef.prior = normal), "nAGQ")
   
-  if (packageVersion("lme4") >= "1.1-8") {
-    fit <- bglmer(y ~ x.1 + x.2 + (1 | g), testData, family = binomial(),
-                  control = glmerControl(nAGQ0initStep = FALSE),
-                  start = list(theta = 1, fixef = c(0, 0, 0)))
-    expect_is(fit, "bglmerMod")
-  }
+  fit <- bglmer(y ~ x.1 + x.2 + (1 | g), testData, family = binomial(),
+                control = glmerControl(nAGQ0initStep = FALSE),
+                start = list(theta = 1, fixef = c(0, 0, 0)))
+  expect_is(fit, "bglmerMod")
+  
+  expect_error(bglmer(y ~ x.1 + x.2 + (1 | g), testData, family = binomial(), start = list(notAParameter = 1)),
+               if (packageVersion("lme4") >= "2.0.0") "fixef.* and/or .*par" else "theta.* and/or .*fixef")
 })
 
 test_that("bglmer doesn't report a singular fit away from the boundary", {

@@ -13,7 +13,7 @@
   * Documented the `blmer` defaults for `invgamma` and `invwishart` priors, where only those of `bglmer` were listed.
   * Fixed `refitML`, and `refit` with `newweights`, giving incorrect results for `blmer` models with weights. `refitML` is used by `anova` for models fit by REML.
   * Fixed `normal` priors raising an error for models with a single fixed effect.
-  * Now requires R >= 3.2.0.
+  * Now requires R >= 3.2.0 and lme4 >= 1.1-19.
 
 2026-10-09 Vincent Dorie <vdorie@gmail.com>
 
